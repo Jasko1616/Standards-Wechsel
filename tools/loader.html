@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Standards &amp; Wechsel</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0e1318">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Standards">
+<style>
+html,body{margin:0;height:100%;background:#0e1318;color:#e9eef3;font-family:Barlow,system-ui,-apple-system,sans-serif}
+.w{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.c{width:100%;max-width:360px;background:#171e25;border:1px solid #26313c;border-radius:16px;padding:28px 24px;box-sizing:border-box}
+.b{font-weight:800;font-size:22px;letter-spacing:.03em;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.b:before{content:'';width:7px;height:26px;border-radius:2px;background:linear-gradient(#ffd400 0 50%,#2b6cf0 50% 100%)}
+.b span{color:#ffd400}p{color:#8d9aa7;font-size:14px;margin:0 0 18px}
+input{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:10px;border:1px solid #2a3540;background:#0e1318;color:#fff;font-size:16px;margin-bottom:10px}
+input:focus{outline:none;border-color:#ffd400}
+label{display:flex;gap:8px;align-items:center;font-size:13px;color:#aeb9c4;margin:4px 0 14px}label input{width:auto;margin:0}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#ffd400;color:#14181c;font-weight:700;font-size:16px;cursor:pointer}
+button:disabled{opacity:.6}.e{color:#ff8a8a;font-size:13px;min-height:18px;margin-top:10px}
+</style></head><body>
+<div class="w"><form class="c" id="f"><div class="b">STANDARDS <span>&amp;</span> WECHSEL</div><p>Trainerteam Eintracht Braunschweig</p>
+<input type="password" id="pw" placeholder="Passwort" autocomplete="current-password" autofocus>
+<label><input type="checkbox" id="rm" checked> Auf diesem Gerät angemeldet bleiben</label>
+<button id="go">Öffnen</button><div class="e" id="e"></div></form></div>
+<script>
+const SALT='__SALT__',ITER=__ITER__;
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64e=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+async function open(raw){
+ const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const r=await fetch('app.enc?v=__VER__',{cache:'no-cache'});const b=new Uint8Array(await r.arrayBuffer());
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
+ const html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();}
+async function derive(pw){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+ return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64d(SALT),iterations:ITER,hash:'SHA-256'},base,256));}
+(async()=>{const s=sessionStorage.getItem('swk')||localStorage.getItem('swk');if(s){try{await open(b64d(s));return;}catch(_){localStorage.removeItem('swk');sessionStorage.removeItem('swk');}}})();
+document.getElementById('f').onsubmit=async ev=>{ev.preventDefault();const btn=document.getElementById('go'),e=document.getElementById('e');
+ btn.disabled=true;btn.textContent='Prüfe …';e.textContent='';
+ try{const raw=await derive(document.getElementById('pw').value);const s=b64e(raw);sessionStorage.setItem('swk',s);
+  if(document.getElementById('rm').checked)localStorage.setItem('swk',s);await open(raw);}
+ catch(_){sessionStorage.removeItem('swk');localStorage.removeItem('swk');e.textContent='Passwort falsch.';btn.disabled=false;btn.textContent='Öffnen';}};
+</script></body></html>

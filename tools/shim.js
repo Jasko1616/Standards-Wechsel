@@ -1,0 +1,96 @@
+/* ===== Web-Version: Ersatz für Claude-Speicher (GitHub + Verschlüsselung) ===== */
+(function(){
+const REPO='Jasko1616/Standards-Wechsel',FILE='d.enc',API='https://api.github.com/repos/'+REPO+'/contents/'+FILE;
+const POLL=30000;
+const b64e=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s);};
+const b64d=s=>Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0));
+let KEY=null;
+async function key(){if(KEY)return KEY;const raw=sessionStorage.getItem('swk')||localStorage.getItem('swk');if(!raw)throw new Error('nokey');KEY=await crypto.subtle.importKey('raw',b64d(raw),'AES-GCM',false,['encrypt','decrypt']);return KEY;}
+async function dec(bytes){const k=await key();const iv=bytes.slice(0,12),ct=bytes.slice(12);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv},k,ct);return JSON.parse(new TextDecoder().decode(pt));}
+async function enc(obj){const k=await key();const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj))));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out;}
+const token=()=>{try{return localStorage.getItem('sw_token')||'';}catch(_){return '';}};
+const isEditor=()=>!!token();
+window.SW_WEB={isEditor,token};
+if(!isEditor()){try{localStorage.removeItem('bs-standards-wechsel-v1');}catch(_){}}
+
+let DATA={app:{},games:{},stats:{},photos:{}},sha=null,etag=null,lastRaw='';
+const docL=[],colL=[];
+const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+const get=p=>{const [c,i]=p.split('/');return DATA[c]&&DATA[c][i];};
+const put=(p,v)=>{const [c,i]=p.split('/');DATA[c]=DATA[c]||{};if(v==null)delete DATA[c][i];else DATA[c][i]=v;};
+const mkSnap=p=>{const v=get(p);return {exists:v!=null,id:p.split('/')[1],data:()=>clone(v),metadata:{hasPendingWrites:false,fromCache:false}};};
+function fireDoc(l){const v=get(l.p);const j=JSON.stringify(v===undefined?null:v);if(j===l.last)return;l.last=j;try{l.cb(mkSnap(l.p));}catch(e){console.error(e);}}
+function fireCol(l){if(l.c==='photos'&&window.__PS){DATA.photos=DATA.photos||{};for(const [k,v] of Object.entries(window.__PS))if(!DATA.photos['own-'+k])DATA.photos['own-'+k]={d:v,by:'seed'};}
+ const cur=DATA[l.c]||{};const ch=[];
+ for(const [id,v] of Object.entries(cur)){const j=JSON.stringify(v);if(l.seen[id]!==j){ch.push({type:l.seen[id]===undefined?'added':'modified',doc:{id,data:()=>clone(v)}});l.seen[id]=j;}}
+ for(const id of Object.keys(l.seen))if(!(id in cur)){const old=JSON.parse(l.seen[id]);ch.push({type:'removed',doc:{id,data:()=>old}});delete l.seen[id];}
+ if(!ch.length&&l.init)return;l.init=true;
+ try{l.cb({metadata:{hasPendingWrites:false,fromCache:false},docChanges:()=>ch,docs:Object.entries(cur).map(([id,v])=>({id,data:()=>clone(v)}))});}catch(e){console.error(e);}}
+function fireAll(){docL.forEach(fireDoc);colL.forEach(fireCol);}
+let ready=false;const waiters=[];
+function whenReady(f){ready?f():waiters.push(f);}
+
+async function loadInitial(){
+ try{const r=await fetch('./'+FILE+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const b=new Uint8Array(await r.arrayBuffer());DATA=Object.assign({app:{},games:{},stats:{},photos:{}},await dec(b));lastRaw=b64e(b);}}
+ catch(e){console.warn('Daten',e);}
+ ready=true;waiters.splice(0).forEach(f=>f());poll();
+}
+async function poll(){
+ try{const h={Accept:'application/vnd.github+json'};if(etag)h['If-None-Match']=etag;if(token())h.Authorization='Bearer '+token();
+  const r=await fetch(API+'?ref=main',{headers:h,cache:'no-store'});
+  if(r.status===200){etag=r.headers.get('ETag');const j=await r.json();sha=j.sha;const raw=(j.content||'').replace(/\s/g,'');
+   if(raw&&raw!==lastRaw&&!pushing){lastRaw=raw;const d=await dec(b64d(raw));const keepPhotos=DATA.photos;DATA=Object.assign({app:{},games:{},stats:{}},d);DATA.photos=keepPhotos||{};fireAll();}}
+  netState(r.status===200||r.status===304?'ok':'warn');
+ }catch(e){netState('warn');}
+ setTimeout(poll,document.hidden?POLL*3:POLL);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+
+let pushT=null,pushing=false,dirty=false;
+function schedulePush(){if(!isEditor())return;dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1500);}
+async function push(){if(pushing){schedulePush();return;}pushing=true;dirty=false;netState('saving');
+ try{const out={app:DATA.app,games:DATA.games,stats:DATA.stats};const bytes=await enc(out);const content=b64e(bytes);
+  for(let tryN=0;tryN<3;tryN++){
+   if(!sha){const g=await fetch(API+'?ref=main',{headers:{Authorization:'Bearer '+token()},cache:'no-store'});if(g.ok)sha=(await g.json()).sha;}
+   const r=await fetch(API,{method:'PUT',headers:{Authorization:'Bearer '+token(),Accept:'application/vnd.github+json'},body:JSON.stringify({message:'Daten aktualisiert',content,sha:sha||undefined,branch:'main'})});
+   if(r.ok){const j=await r.json();sha=j.content&&j.content.sha;lastRaw=content;etag=null;netState('ok');break;}
+   if(r.status===401||r.status===403){netState('auth');break;}
+   sha=null;}
+ }catch(e){netState('warn');}
+ pushing=false;if(dirty)schedulePush();}
+
+function ref(p){return {
+ onSnapshot(cb,err){const l={p,cb,last:undefined};docL.push(l);whenReady(()=>fireDoc(l));return ()=>{const i=docL.indexOf(l);if(i>=0)docL.splice(i,1);};},
+ async get(){await new Promise(r=>whenReady(r));return mkSnap(p);},
+ async set(v){put(p,clone(v));if(!p.startsWith('photos/'))schedulePush();docL.filter(l=>l.p===p).forEach(l=>{l.last=JSON.stringify(v);});},
+ async delete(){put(p,null);if(!p.startsWith('photos/'))schedulePush();}
+};}
+const db={doc:ref,collection(c){return {onSnapshot(cb){const l={c,cb,seen:{},init:false};colL.push(l);whenReady(()=>fireCol(l));return ()=>{};},doc:id=>ref(c+'/'+id)};}};
+const downloads={async save({filename,data}){const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename||'download';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return true;}};
+window.claude={use:async n=>n==='db'?db:n==='downloads'?downloads:null};
+loadInitial();
+
+/* Status-Badge + Bearbeiten freischalten */
+let badge;function netState(s){if(!badge)return;const ed=isEditor();
+ badge.querySelector('.st').textContent=ed?(s==='saving'?'● Speichert …':s==='auth'?'⚠ Schlüssel ungültig':s==='warn'?'● Offline':'● Live · Bearbeiten'):(s==='warn'?'● Offline':'● Live · Nur Ansicht');
+ badge.className='swbadge '+(s==='auth'||s==='warn'?'bad':ed?'ed':'');}
+function mkBadge(){badge=document.createElement('div');badge.className='swbadge';badge.innerHTML='<span class="st">● Lädt …</span><button class="sbtn" title="Einstellungen">⚙</button>';document.body.appendChild(badge);
+ badge.querySelector('.sbtn').onclick=openSettings;netState('ok');}
+function openSettings(){const ed=isEditor();const w=document.createElement('div');w.className='swdlg';
+ w.innerHTML='<div class="swbox"><h3>Web-Version</h3>'+(ed?'<p>Dieses Gerät darf <b>bearbeiten</b>. Änderungen sehen alle anderen nach ca. 30 Sekunden.</p><button class="btn" data-x="off">Bearbeiten auf diesem Gerät beenden</button>':'<p>Nur Ansicht. Änderungen hier werden nicht gespeichert.</p><p class="hint">Nur Jasmin: GitHub-Schlüssel eintragen, um auf diesem Gerät zu bearbeiten.</p><input type="password" placeholder="GitHub-Schlüssel (github_pat_…)" class="swtok"><button class="btn primary" data-x="on">Bearbeiten freischalten</button>')+'<hr><button class="btn" data-x="lock">Abmelden (Passwort neu eingeben)</button> <button class="btn ghost" data-x="close">Schließen</button></div>';
+ document.body.appendChild(w);
+ w.onclick=e=>{const x=e.target.dataset&&e.target.dataset.x;if(!x){if(e.target===w)w.remove();return;}
+  if(x==='close')w.remove();
+  if(x==='on'){const t=w.querySelector('.swtok').value.trim();if(!t)return;localStorage.setItem('sw_token',t);location.reload();}
+  if(x==='off'){localStorage.removeItem('sw_token');location.reload();}
+  if(x==='lock'){localStorage.removeItem('swk');sessionStorage.removeItem('swk');location.reload();}};}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mkBadge);else setTimeout(mkBadge,0);
+
+/* YouTube direkt in der Seite abspielen */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.vytbig');if(!a)return;
+ const u=new URL(a.href);const v=u.searchParams.get('v');if(!v)return;e.preventDefault();e.stopPropagation();
+ const t=parseInt(u.searchParams.get('t')||'0',10)||0;
+ const f=document.createElement('div');f.className='vytframe';
+ f.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(v)+'?start='+t+'&end='+(t+25)+'&autoplay=1&rel=0&modestbranding=1&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+ a.replaceWith(f);},true);
+})();

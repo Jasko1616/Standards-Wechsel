@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Baut die Web-Version (verschlüsselt). Passwort aus Umgebungsvariable SW_PW.
+  python3 tools/build.py --app /pfad/zur/index.html     -> app.enc + index.html (Login-Seite) neu
+  python3 tools/build.py --stats /ordner/mit/ana.json,kb.json,sp.json -> Statistiken in d.enc ersetzen
+  python3 tools/build.py --show                          -> d.enc entschlüsselt anzeigen (Kurzinfo)
+d.enc enthält {app:{main,ws},games:{},stats:{ana,kb,sp}}. app.main wird von der Website selbst gepflegt."""
+import json, os, sys, base64, time, secrets
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+T = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(T)
+cfg = json.load(open(T + '/cfg.json'))
+pw = os.environ.get('SW_PW') or sys.exit('SW_PW fehlt')
+key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=base64.b64decode(cfg['salt']), iterations=cfg['iter']).derive(pw.encode())
+aes = AESGCM(key)
+enc = lambda b: (lambda iv: iv + aes.encrypt(iv, b, None))(secrets.token_bytes(12))
+dec = lambda b: aes.decrypt(b[:12], b[12:], None)
+a = sys.argv
+if '--app' in a:
+    s = open(a[a.index('--app') + 1], encoding='utf-8').read()
+    css = open(T + '/web.css', encoding='utf-8').read()
+    def rep(x, y):
+        global s
+        assert x in s, x[:60]; s = s.replace(x, y, 1)
+    rep('<title>Standards &amp; Wechsel</title>', '<title>Standards &amp; Wechsel</title>\n<meta name="robots" content="noindex,nofollow">')
+    rep('</style>', css + '</style>')
+    rep('\nconst PHOTO_SEED={', '\nconst PHOTO_SEED=window.__PS={')
+    rep('<script id="app-js">', '<script id="sw-web">' + open(T + '/shim.js', encoding='utf-8').read() + '</script>\n<script id="app-js">')
+    open(R + '/app.enc', 'wb').write(enc(s.encode('utf-8')))
+    ld = open(T + '/loader.html', encoding='utf-8').read().replace('__SALT__', cfg['salt']).replace('__ITER__', str(cfg['iter'])).replace('__VER__', str(int(time.time())))
+    open(R + '/index.html', 'w', encoding='utf-8').write(ld)
+    print('app ok', os.path.getsize(R + '/app.enc'))
+if '--stats' in a:
+    d = a[a.index('--stats') + 1]
+    data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
+    for k in ('ana', 'kb', 'sp'):
+        p = os.path.join(d, k + '.json')
+        if os.path.exists(p): data.setdefault('stats', {})[k] = json.load(open(p, encoding='utf-8'))
+    open(R + '/d.enc', 'wb').write(enc(json.dumps(data, ensure_ascii=False).encode('utf-8')))
+    print('stats ok', {k: data['stats'][k].get('stand') for k in data['stats']})
+if '--show' in a:
+    data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
+    m = json.loads(data['app']['main']['j'])
+    print('Gegner', m.get('opponentId'), '| Spieler', len(m.get('players', [])), '| Folien', len(m.get('slides', [])), '| Stats', {k: v.get('stand') for k, v in data.get('stats', {}).items()})
