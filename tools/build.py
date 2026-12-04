@@ -22,7 +22,7 @@ if '--app' in a:
     def rep(x, y):
         global s
         assert x in s, x[:60]; s = s.replace(x, y, 1)
-    rep('<title>Standards &amp; Wechsel</title>', '<title>Standards &amp; Wechsel</title>\n<meta name="robots" content="noindex,nofollow">')
+    rep('<title>Standards &amp; Wechsel</title>', '<title>Standards &amp; Wechsel</title>\n<meta name="robots" content="noindex,nofollow"><link rel=\"apple-touch-icon\" href=\"icon-180.png\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"icon-32.png\"><link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"icon-192.png\"><link rel=\"manifest\" href=\"manifest.json\">')
     rep('</style>', css + '</style>')
     rep('\nconst PHOTO_SEED={', '\nconst PHOTO_SEED=window.__PS={')
     rep('<script id="app-js">', '<script id="sw-web">' + open(T + '/shim.js', encoding='utf-8').read() + '</script>\n<script id="app-js">')
