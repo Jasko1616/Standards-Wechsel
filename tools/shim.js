@@ -93,4 +93,17 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
  const f=document.createElement('div');f.className='vytframe';
  f.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(v)+'?start='+t+'&end='+(t+25)+'&autoplay=1&rel=0&modestbranding=1&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
  a.replaceWith(f);},true);
+
+/* Kopfball-Clips: verschlüsselt als clips/<sha256>.bin, im Browser entschlüsselt */
+const CLIPC=new Map();
+async function clipUrl(path){if(CLIPC.has(path))return CLIPC.get(path);
+ const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(path)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
+ const r=await fetch('clips/'+h+'.bin',{cache:'force-cache'});if(!r.ok)throw new Error('clip '+r.status);
+ const b=new Uint8Array(await r.arrayBuffer());const k=await key();
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
+ const u=URL.createObjectURL(new Blob([pt],{type:'video/mp4'}));CLIPC.set(path,u);return u;}
+function fixClips(root){(root.querySelectorAll?root:document).querySelectorAll('video[src^="clips/"]').forEach(v=>{
+ const p=v.getAttribute('src');v.removeAttribute('src');v.load();v.setAttribute('data-clip',p);
+ clipUrl(p).then(u=>{if(v.getAttribute('data-clip')===p){v.src=u;v.play&&v.play().catch(()=>{});}}).catch(e=>console.warn(e));});}
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches&&n.matches('video[src^="clips/"]'))fixClips(n.parentNode);else fixClips(n);}}).observe(document.documentElement,{childList:true,subtree:true});
 })();

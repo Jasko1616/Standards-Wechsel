@@ -3,6 +3,7 @@
   python3 tools/build.py --app /pfad/zur/index.html     -> app.enc + index.html (Login-Seite) neu
   python3 tools/build.py --stats /ordner/mit/ana.json,kb.json,sp.json,plan.json -> Statistiken in d.enc ersetzen
   python3 tools/build.py --game 2026-12-05 13:00         -> Datum + Anstoß des aktuellen Spiels setzen (Countdown)
+  python3 tools/build.py --app <index.html> --clips <ordner> -> Kopfball-Clips verschlüsselt nach clips/ (nur die in KB_CLIPS)
   python3 tools/build.py --show                          -> d.enc entschlüsselt anzeigen (Kurzinfo)
 d.enc enthält {app:{main,ws},games:{},stats:{ana,kb,sp}}. app.main wird von der Website selbst gepflegt."""
 import json, os, sys, base64, time, secrets
@@ -47,6 +48,17 @@ if '--game' in a:
     mm['j'] = json.dumps(m, ensure_ascii=False, separators=(',', ':')); mm['savedAt'] = int(time.time() * 1000); mm['by'] = 'claude'
     open(R + '/d.enc', 'wb').write(enc(json.dumps(data, ensure_ascii=False).encode('utf-8')))
     print('game ok', g)
+if '--clips' in a:
+    import hashlib, re
+    src = a[a.index('--clips') + 1]; app = open(a[a.index('--app') + 1], encoding='utf-8').read() if '--app' in a else None
+    os.makedirs(R + '/clips', exist_ok=True); n = 0
+    paths = sorted(set(re.findall(r'"(clips/[^"]+\.mp4)"', app))) if app else ['clips/' + f for f in os.listdir(src) if f.endswith('.mp4')]
+    for pth in paths:
+        f = os.path.join(src, os.path.basename(pth))
+        if not os.path.exists(f): print('fehlt', f); continue
+        out = R + '/clips/' + hashlib.sha256(pth.encode()).hexdigest()[:24] + '.bin'
+        if not os.path.exists(out): open(out, 'wb').write(enc(open(f, 'rb').read())); n += 1
+    print('clips neu verschlüsselt:', n)
 if '--show' in a:
     data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
     m = json.loads(data['app']['main']['j'])
