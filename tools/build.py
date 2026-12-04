@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Baut die Web-Version (verschlüsselt). Passwort aus Umgebungsvariable SW_PW.
   python3 tools/build.py --app /pfad/zur/index.html     -> app.enc + index.html (Login-Seite) neu
-  python3 tools/build.py --stats /ordner/mit/ana.json,kb.json,sp.json -> Statistiken in d.enc ersetzen
+  python3 tools/build.py --stats /ordner/mit/ana.json,kb.json,sp.json,plan.json -> Statistiken in d.enc ersetzen
   python3 tools/build.py --game 2026-12-05 13:00         -> Datum + Anstoß des aktuellen Spiels setzen (Countdown)
   python3 tools/build.py --show                          -> d.enc entschlüsselt anzeigen (Kurzinfo)
 d.enc enthält {app:{main,ws},games:{},stats:{ana,kb,sp}}. app.main wird von der Website selbst gepflegt."""
@@ -34,7 +34,7 @@ if '--app' in a:
 if '--stats' in a:
     d = a[a.index('--stats') + 1]
     data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
-    for k in ('ana', 'kb', 'sp'):
+    for k in ('ana', 'kb', 'sp', 'plan'):
         p = os.path.join(d, k + '.json')
         if os.path.exists(p): data.setdefault('stats', {})[k] = json.load(open(p, encoding='utf-8'))
     open(R + '/d.enc', 'wb').write(enc(json.dumps(data, ensure_ascii=False).encode('utf-8')))
