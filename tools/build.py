@@ -52,7 +52,7 @@ if '--clips' in a:
     import hashlib, re
     src = a[a.index('--clips') + 1]; app = open(a[a.index('--app') + 1], encoding='utf-8').read() if '--app' in a else None
     os.makedirs(R + '/clips', exist_ok=True); n = 0
-    paths = sorted(set(re.findall(r'"(clips/[^"]+\.mp4)"', app))) if app else ['clips/' + f for f in os.listdir(src) if f.endswith('.mp4')]
+    paths = sorted(set(re.findall(r'["\'](clips/[^"\']+\.mp4)["\']', app))) if app else ['clips/' + f for f in os.listdir(src) if f.endswith('.mp4')]
     for pth in paths:
         f = os.path.join(src, os.path.basename(pth))
         if not os.path.exists(f): print('fehlt', f); continue
