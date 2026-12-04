@@ -2,6 +2,7 @@
 """Baut die Web-Version (verschlüsselt). Passwort aus Umgebungsvariable SW_PW.
   python3 tools/build.py --app /pfad/zur/index.html     -> app.enc + index.html (Login-Seite) neu
   python3 tools/build.py --stats /ordner/mit/ana.json,kb.json,sp.json -> Statistiken in d.enc ersetzen
+  python3 tools/build.py --game 2026-12-05 13:00         -> Datum + Anstoß des aktuellen Spiels setzen (Countdown)
   python3 tools/build.py --show                          -> d.enc entschlüsselt anzeigen (Kurzinfo)
 d.enc enthält {app:{main,ws},games:{},stats:{ana,kb,sp}}. app.main wird von der Website selbst gepflegt."""
 import json, os, sys, base64, time, secrets
@@ -38,6 +39,14 @@ if '--stats' in a:
         if os.path.exists(p): data.setdefault('stats', {})[k] = json.load(open(p, encoding='utf-8'))
     open(R + '/d.enc', 'wb').write(enc(json.dumps(data, ensure_ascii=False).encode('utf-8')))
     print('stats ok', {k: data['stats'][k].get('stand') for k in data['stats']})
+if '--game' in a:
+    i = a.index('--game'); dt, tm = a[i + 1], a[i + 2]
+    data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
+    mm = data['app']['main']; m = json.loads(mm['j'])
+    g = m.setdefault('game', {}); g['date'] = dt; g['time'] = tm
+    mm['j'] = json.dumps(m, ensure_ascii=False, separators=(',', ':')); mm['savedAt'] = int(time.time() * 1000); mm['by'] = 'claude'
+    open(R + '/d.enc', 'wb').write(enc(json.dumps(data, ensure_ascii=False).encode('utf-8')))
+    print('game ok', g)
 if '--show' in a:
     data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
     m = json.loads(data['app']['main']['j'])
