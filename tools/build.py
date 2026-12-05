@@ -29,6 +29,8 @@ if '--app' in a:
     rep('\nconst PHOTO_SEED={', '\nconst PHOTO_SEED=window.__PS={')
     rep('<script id="app-js">', '<script id="sw-web">' + open(T + '/shim.js', encoding='utf-8').read() + '</script>\n<script id="app-js">')
     open(R + '/app.enc', 'wb').write(enc(s.encode('utf-8')))
+    import re as _re; _m = _re.search(r"const APP_VER='(\d+)'", s)
+    if _m: open(R + '/version.json', 'w').write(json.dumps({'v': _m.group(1)}))
     ld = open(T + '/loader.html', encoding='utf-8').read().replace('__SALT__', cfg['salt']).replace('__ITER__', str(cfg['iter'])).replace('__VER__', str(int(time.time())))
     open(R + '/index.html', 'w', encoding='utf-8').write(ld)
     print('app ok', os.path.getsize(R + '/app.enc'))
