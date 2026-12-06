@@ -26,7 +26,7 @@ const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const b64e=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
 async function open(raw){
  const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
- const r=await fetch('app.enc?v=1796582208',{cache:'no-cache'});const b=new Uint8Array(await r.arrayBuffer());
+ const r=await fetch('app.enc?v=1796586043',{cache:'no-cache'});const b=new Uint8Array(await r.arrayBuffer());
  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
  const html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();}
 async function derive(pw){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
