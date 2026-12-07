@@ -52,6 +52,11 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .list li.on .pl{opacity:1}
 .sum{display:flex;gap:10px;font-weight:700;font-size:12px}
 .sum .g{color:var(--green)}.sum .x{color:var(--red)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;margin-bottom:2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip small{color:var(--muted);font-weight:600;margin-left:6px}
+.chip.on{background:var(--blue);border-color:var(--blue)}.chip.on small{color:#dbe7ff}
+.btn.nxp{background:var(--yellow);border-color:var(--yellow);color:#111}
 .err{padding:40px 20px;text-align:center;color:var(--muted)}
 </style>
 </head>
@@ -62,67 +67,86 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 const BASE='https://videos.standards-wechsel.com/';
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let D;
+let S,K,pi=0,cur=0,b64;
 try{
-  const h=location.hash.slice(1);const q=new URLSearchParams(h);
-  const b=q.get('d');const js=decodeURIComponent(escape(atob(b.replace(/-/g,'+').replace(/_/g,'/'))));
-  D=JSON.parse(js);
-  if(!/^[\w\-\/\.]+\.mp4$/.test(D.v))throw 0;
-  D.i=Math.max(0,Math.min((D.c||[]).length-1,+(q.get('i')||0)));
+  const q=new URLSearchParams(location.hash.slice(1));b64=q.get('d');
+  const D=JSON.parse(decodeURIComponent(escape(atob(b64.replace(/-/g,'+').replace(/_/g,'/')))));
+  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';
+  S=S.filter(x=>x&&/^[\w\-\/\.]+\.mp4$/.test(x.v)&&(x.c||[]).length);if(!S.length)throw 0;
+  pi=Math.max(0,Math.min(S.length-1,+(q.get('p')||D.p||0)));cur=+(q.get('i')||0);
 }catch(e){app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';return;}
-const C=D.c||[];const N=C.length;
 const RES=r=>r===1?'g':r===0?'x':'';
 const resTxt=r=>r===1?'Tor':r===0?'nicht drin':'';
-const goals=C.filter(c=>c[1]===1).length,miss=C.filter(c=>c[1]===0).length;
+const MULTI=S.length>1;
 app.innerHTML=
- '<header><div class="logo"></div><div class="ttl"><h1>'+esc(D.n)+'</h1><p>'+esc(D.k||'')+'</p></div></header>'+
+ '<header><div class="logo"></div><div class="ttl"><h1 id="nm"></h1><p>'+esc(K)+'</p></div></header>'+
+ (MULTI?'<div class="chips" id="ch">'+S.map((x,k)=>'<button class="chip" data-p="'+k+'">'+esc(x.n)+'<small>'+x.c.length+'</small></button>').join('')+'</div>':'')+
  '<div class="grid"><div>'+
   '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video>'+
   '<div class="badge" id="bd"></div><button class="unmute" id="um">🔊 Ton an</button></div>'+
-  (N>1?'<div class="ctrl"><button class="btn" id="pv">◀ Vorherige</button><div class="mid"><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn" id="fs" title="Vollbild">⛶</button></div><button class="btn pri" id="nx">Nächste ▶</button></div>'+
-  '<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>':'')+
- '</div>'+
- (N>1?'<aside class="list"><h2><span>'+N+' Szenen</span><span class="sum">'+(goals||miss?'<span class="g">'+goals+' Tor</span><span class="x">'+miss+' nicht drin</span>':'')+'</span></h2><ol id="ls">'+
-  C.map((c,i)=>'<li data-i="'+i+'"><span class="num '+RES(c[1])+'">'+(i+1)+'</span><span class="tx"><b>'+esc(c[2])+'</b>'+(resTxt(c[1])||c[3]?'<small>'+esc([resTxt(c[1]),c[3]].filter(Boolean).join(' · '))+'</small>':'')+'</span><span class="pl">▶</span></li>').join('')+
- '</ol></aside>':'')+
- '</div>';
+  '<div class="ctrl"><button class="btn" id="pv">◀ Vorherige</button><div class="mid"><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn" id="fs" title="Vollbild">⛶</button></div><button class="btn pri" id="nx">Nächste ▶</button></div>'+
+  '<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>'+
+ '</div><aside class="list"><h2><span id="lh"></span><span class="sum" id="sm"></span></h2><ol id="ls"></ol></aside></div>';
 const v=document.getElementById('v'),$=id=>document.getElementById(id);
-v.src=BASE+D.v;
-let cur=D.i,endAt=null,lock=0;
+let C=[],N=0,endAt=null,lock=0,loaded='';
 function startOf(i){return +C[i][0]||0;}
 function endOf(i){return i+1<N?startOf(i+1):null;}
+function drawPlayer(){
+  const P=S[pi];C=P.c;N=C.length;
+  $('nm').textContent=P.n;document.title=P.n+' · Video';
+  const g=C.filter(c=>c[1]===1).length,m=C.filter(c=>c[1]===0).length;
+  $('lh').textContent=N+(N===1?' Szene':' Szenen');
+  $('sm').innerHTML=(g||m)?'<span class="g">'+g+' Tor</span><span class="x">'+m+' nicht drin</span>':'';
+  $('ls').innerHTML=C.map((c,i)=>'<li data-i="'+i+'"><span class="num '+RES(c[1])+'">'+(i+1)+'</span><span class="tx"><b>'+esc(c[2])+'</b>'+(resTxt(c[1])||c[3]?'<small>'+esc([resTxt(c[1]),c[3]].filter(Boolean).join(' · '))+'</small>':'')+'</span><span class="pl">▶</span></li>').join('');
+  document.querySelectorAll('#ch .chip').forEach(b=>b.classList.toggle('on',+b.dataset.p===pi));
+  const on=document.querySelector('#ch .chip.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+}
 function show(){
   const c=C[cur];
   $('bd').innerHTML='<span class="num '+RES(c[1])+'">'+(cur+1)+'</span>'+esc(c[2]);
-  if($('ct'))$('ct').textContent='Szene '+(cur+1)+' von '+N;
-  if($('pv'))$('pv').disabled=cur===0;
-  if($('nx'))$('nx').disabled=cur===N-1;
+  $('ct').textContent=(MULTI?S[pi].n+' · ':'')+'Szene '+(cur+1)+' von '+N;
+  $('pv').disabled=cur===0&&pi===0;
+  const lastHere=cur===N-1,hasNextP=pi<S.length-1;
+  $('nx').disabled=lastHere&&!hasNextP;
+  $('nx').className='btn '+(lastHere&&hasNextP?'nxp':'pri');
+  $('nx').textContent=lastHere&&hasNextP?'Nächster Schütze: '+S[pi+1].n+' ▶':'Nächste ▶';
   document.querySelectorAll('#ls li').forEach(li=>li.classList.toggle('on',+li.dataset.i===cur));
   const on=document.querySelector('#ls li.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
-  history.replaceState(null,'','#'+new URLSearchParams({d:new URLSearchParams(location.hash.slice(1)).get('d'),i:cur}).toString());
+  history.replaceState(null,'','#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString());
 }
-function go(i){lock=Date.now();cur=Math.max(0,Math.min(N-1,i));endAt=endOf(cur);
+function go(p,i){
+  lock=Date.now();
+  if(p!==pi||!C.length){pi=p;drawPlayer();}
+  cur=Math.max(0,Math.min(N-1,i));endAt=endOf(cur);
+  const src=BASE+S[pi].v;
   const seek=()=>{v.currentTime=startOf(cur);v.play().catch(()=>{});};
-  if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});show();}
+  if(loaded!==src){loaded=src;v.src=src;v.addEventListener('loadedmetadata',seek,{once:true});}
+  else if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});
+  show();
+}
+function next(){if(cur<N-1)go(pi,cur+1);else if(pi<S.length-1)go(pi+1,0);}
+function prev(){if(cur>0)go(pi,cur-1);else if(pi>0)go(pi-1,S[pi-1].c.length-1);}
 v.addEventListener('timeupdate',()=>{
   if(v.seeking||Date.now()-lock<1200)return;
   if(endAt!=null&&v.currentTime>=endAt-0.15){
-    if($('ap')&&$('ap').checked&&cur<N-1){go(cur+1);}
+    if($('ap').checked)next();
     else{v.pause();v.currentTime=Math.max(startOf(cur),endAt-0.2);}
+    return;
   }
-  // Wenn jemand im Video vorspult, die passende Szene markieren
-  if(N>1){let k=0;for(let i=0;i<N;i++)if(v.currentTime>=startOf(i)-0.1)k=i;if(k!==cur&&Math.abs(v.currentTime-startOf(cur))>1&&!(endAt!=null&&v.currentTime>=endAt-0.3&&k===cur+1)){cur=k;endAt=endOf(cur);show();}}
+  let k=0;for(let i=0;i<N;i++)if(v.currentTime>=startOf(i)-0.1)k=i;
+  if(k!==cur&&Math.abs(v.currentTime-startOf(cur))>1){cur=k;endAt=endOf(cur);show();}
 });
+v.addEventListener('ended',()=>{if($('ap').checked&&pi<S.length-1)go(pi+1,0);});
 $('um').onclick=()=>{v.muted=false;$('um').style.display='none';v.play().catch(()=>{});};
 v.addEventListener('volumechange',()=>{if(!v.muted)$('um').style.display='none';});
-if($('pv'))$('pv').onclick=()=>go(cur-1);
-if($('nx'))$('nx').onclick=()=>go(cur+1);
-if($('rp'))$('rp').onclick=()=>go(cur);
-if($('fs'))$('fs').onclick=()=>{const st=v.parentElement;if(st.requestFullscreen)st.requestFullscreen().catch(()=>v.webkitEnterFullscreen&&v.webkitEnterFullscreen());else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();};
-if($('sl'))$('sl').onchange=e=>{v.playbackRate=e.target.checked?0.5:1;};
-if($('ls'))$('ls').onclick=e=>{const li=e.target.closest('li');if(li)go(+li.dataset.i);};
-document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
-go(cur);
+$('pv').onclick=prev;$('nx').onclick=next;$('rp').onclick=()=>go(pi,cur);
+$('fs').onclick=()=>{const st=v.parentElement;if(st.requestFullscreen)st.requestFullscreen().catch(()=>v.webkitEnterFullscreen&&v.webkitEnterFullscreen());else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();};
+$('sl').onchange=e=>{v.playbackRate=e.target.checked?0.5:1;};
+v.addEventListener('loadeddata',()=>{v.playbackRate=$('sl').checked?0.5:1;});
+$('ls').onclick=e=>{const li=e.target.closest('li');if(li)go(pi,+li.dataset.i);};
+if($('ch'))$('ch').onclick=e=>{const b=e.target.closest('.chip');if(b)go(+b.dataset.p,0);};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')prev();else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
+go(pi,cur);
 })();
 </script>
 </body>
