@@ -56,6 +56,7 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .chip{flex:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip small{color:var(--muted);font-weight:600;margin-left:6px}
 .chip.on{background:var(--blue);border-color:var(--blue)}.chip.on small{color:#dbe7ff}
+.prow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.prow .btn{min-height:44px;font-size:14px;background:var(--panel);}
 .btn.nxp{background:var(--yellow);border-color:var(--yellow);color:#111}
 .err{padding:40px 20px;text-align:center;color:var(--muted)}
 </style>
@@ -85,7 +86,7 @@ app.innerHTML=
   '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video>'+
   '<div class="badge" id="bd"></div><button class="unmute" id="um">🔊 Ton an</button></div>'+
   '<div class="ctrl"><button class="btn" id="pv">◀ Vorherige</button><div class="mid"><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn" id="fs" title="Vollbild">⛶</button></div><button class="btn pri" id="nx">Nächste ▶</button></div>'+
-  '<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>'+
+  (MULTI?'<div class="prow"><button class="btn" id="pp">⏮ Vorheriger Schütze</button><button class="btn" id="np">Nächster Schütze ⏭</button></div>':'')+'<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>'+
  '</div><aside class="list"><h2><span id="lh"></span><span class="sum" id="sm"></span></h2><ol id="ls"></ol></aside></div>';
 const v=document.getElementById('v'),$=id=>document.getElementById(id);
 let C=[],N=0,endAt=null,lock=0,loaded='';
@@ -110,6 +111,7 @@ function show(){
   $('nx').disabled=lastHere&&!hasNextP;
   $('nx').className='btn '+(lastHere&&hasNextP?'nxp':'pri');
   $('nx').textContent=lastHere&&hasNextP?'Nächster Schütze: '+S[pi+1].n+' ▶':'Nächste ▶';
+  if($('pp')){$('pp').disabled=pi===0;$('np').disabled=pi===S.length-1;$('pp').textContent=pi>0?'⏮ '+S[pi-1].n:'⏮ Vorheriger Schütze';$('np').textContent=pi<S.length-1?S[pi+1].n+' ⏭':'Nächster Schütze ⏭';}
   document.querySelectorAll('#ls li').forEach(li=>li.classList.toggle('on',+li.dataset.i===cur));
   const on=document.querySelector('#ls li.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
   history.replaceState(null,'','#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString());
@@ -139,13 +141,14 @@ v.addEventListener('timeupdate',()=>{
 v.addEventListener('ended',()=>{if($('ap').checked&&pi<S.length-1)go(pi+1,0);});
 $('um').onclick=()=>{v.muted=false;$('um').style.display='none';v.play().catch(()=>{});};
 v.addEventListener('volumechange',()=>{if(!v.muted)$('um').style.display='none';});
+if($('pp')){$('pp').onclick=()=>{if(pi>0)go(pi-1,0);};$('np').onclick=()=>{if(pi<S.length-1)go(pi+1,0);};}
 $('pv').onclick=prev;$('nx').onclick=next;$('rp').onclick=()=>go(pi,cur);
 $('fs').onclick=()=>{const st=v.parentElement;if(st.requestFullscreen)st.requestFullscreen().catch(()=>v.webkitEnterFullscreen&&v.webkitEnterFullscreen());else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();};
 $('sl').onchange=e=>{v.playbackRate=e.target.checked?0.5:1;};
 v.addEventListener('loadeddata',()=>{v.playbackRate=$('sl').checked?0.5:1;});
 $('ls').onclick=e=>{const li=e.target.closest('li');if(li)go(pi,+li.dataset.i);};
 if($('ch'))$('ch').onclick=e=>{const b=e.target.closest('.chip');if(b)go(+b.dataset.p,0);};
-document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')prev();else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&pi<S.length-1){e.preventDefault();go(pi+1,0);}else if(e.key==='ArrowUp'&&pi>0){e.preventDefault();go(pi-1,0);}else if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')prev();else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
 go(pi,cur);
 })();
 </script>
