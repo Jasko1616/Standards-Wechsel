@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0e1318">
+<title>Video · Standards &amp; Wechsel</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<style>
+:root{--bg:#0e1318;--panel:#171e25;--panel2:#1d262f;--line:#2a3540;--text:#e9eef3;--muted:#8d9aa7;--blue:#2f80ed;--yellow:#ffd400;--red:#ff4d4d;--green:#2fbf71;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 14px 28px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--panel2) url(icon-192.png) center/cover;flex:none}
+.ttl{min-width:0}
+.ttl h1{font-size:19px;font-weight:800;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl p{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 340px}}
+.stage{background:#000;border-radius:var(--r);overflow:hidden;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.badge{position:absolute;left:12px;top:12px;background:rgba(14,19,24,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:6px 12px 6px 8px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;pointer-events:none}
+.num{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:#56627a;flex:none}
+.num.g{background:var(--green)}.num.x{background:var(--red)}
+.unmute{position:absolute;right:12px;top:12px;background:var(--yellow);color:#111;border:0;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer}
+.ctrl{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-top:12px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:13px 14px;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--blue);border-color:var(--blue)}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.mid{display:flex;gap:8px}
+.mid .btn{padding:13px;min-width:50px}
+.cnt{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
+.opts{display:flex;gap:16px;justify-content:center;margin-top:10px;color:var(--muted);font-size:13px}
+.opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.opts input{accent-color:var(--blue);width:16px;height:16px}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;align-self:start}
+.list h2{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.list ol{list-style:none;max-height:calc(100vh - 140px);overflow:auto}
+@media(max-width:899px){.list ol{max-height:none}}
+.list li{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(42,53,64,.6);cursor:pointer}
+.list li:last-child{border-bottom:0}
+.list li.on{background:rgba(47,128,237,.16);box-shadow:inset 3px 0 0 var(--blue)}
+.list li .tx{min-width:0;flex:1}
+.list li .tx b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list li .tx small{color:var(--muted);font-size:12px}
+.list li .pl{color:var(--blue);font-size:13px;opacity:0}
+.list li.on .pl{opacity:1}
+.sum{display:flex;gap:10px;font-weight:700;font-size:12px}
+.sum .g{color:var(--green)}.sum .x{color:var(--red)}
+.err{padding:40px 20px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function(){
+const BASE='https://videos.standards-wechsel.com/';
+const app=document.getElementById('app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D;
+try{
+  const h=location.hash.slice(1);const q=new URLSearchParams(h);
+  const b=q.get('d');const js=decodeURIComponent(escape(atob(b.replace(/-/g,'+').replace(/_/g,'/'))));
+  D=JSON.parse(js);
+  if(!/^[\w\-\/\.]+\.mp4$/.test(D.v))throw 0;
+  D.i=Math.max(0,Math.min((D.c||[]).length-1,+(q.get('i')||0)));
+}catch(e){app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';return;}
+const C=D.c||[];const N=C.length;
+const RES=r=>r===1?'g':r===0?'x':'';
+const resTxt=r=>r===1?'Tor':r===0?'nicht drin':'';
+const goals=C.filter(c=>c[1]===1).length,miss=C.filter(c=>c[1]===0).length;
+app.innerHTML=
+ '<header><div class="logo"></div><div class="ttl"><h1>'+esc(D.n)+'</h1><p>'+esc(D.k||'')+'</p></div></header>'+
+ '<div class="grid"><div>'+
+  '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video>'+
+  '<div class="badge" id="bd"></div><button class="unmute" id="um">🔊 Ton an</button></div>'+
+  (N>1?'<div class="ctrl"><button class="btn" id="pv">◀ Vorherige</button><div class="mid"><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn" id="fs" title="Vollbild">⛶</button></div><button class="btn pri" id="nx">Nächste ▶</button></div>'+
+  '<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>':'')+
+ '</div>'+
+ (N>1?'<aside class="list"><h2><span>'+N+' Szenen</span><span class="sum">'+(goals||miss?'<span class="g">'+goals+' Tor</span><span class="x">'+miss+' nicht drin</span>':'')+'</span></h2><ol id="ls">'+
+  C.map((c,i)=>'<li data-i="'+i+'"><span class="num '+RES(c[1])+'">'+(i+1)+'</span><span class="tx"><b>'+esc(c[2])+'</b>'+(resTxt(c[1])||c[3]?'<small>'+esc([resTxt(c[1]),c[3]].filter(Boolean).join(' · '))+'</small>':'')+'</span><span class="pl">▶</span></li>').join('')+
+ '</ol></aside>':'')+
+ '</div>';
+const v=document.getElementById('v'),$=id=>document.getElementById(id);
+v.src=BASE+D.v;
+let cur=D.i,endAt=null,lock=0;
+function startOf(i){return +C[i][0]||0;}
+function endOf(i){return i+1<N?startOf(i+1):null;}
+function show(){
+  const c=C[cur];
+  $('bd').innerHTML='<span class="num '+RES(c[1])+'">'+(cur+1)+'</span>'+esc(c[2]);
+  if($('ct'))$('ct').textContent='Szene '+(cur+1)+' von '+N;
+  if($('pv'))$('pv').disabled=cur===0;
+  if($('nx'))$('nx').disabled=cur===N-1;
+  document.querySelectorAll('#ls li').forEach(li=>li.classList.toggle('on',+li.dataset.i===cur));
+  const on=document.querySelector('#ls li.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
+  history.replaceState(null,'','#'+new URLSearchParams({d:new URLSearchParams(location.hash.slice(1)).get('d'),i:cur}).toString());
+}
+function go(i){lock=Date.now();cur=Math.max(0,Math.min(N-1,i));endAt=endOf(cur);
+  const seek=()=>{v.currentTime=startOf(cur);v.play().catch(()=>{});};
+  if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});show();}
+v.addEventListener('timeupdate',()=>{
+  if(v.seeking||Date.now()-lock<1200)return;
+  if(endAt!=null&&v.currentTime>=endAt-0.15){
+    if($('ap')&&$('ap').checked&&cur<N-1){go(cur+1);}
+    else{v.pause();v.currentTime=Math.max(startOf(cur),endAt-0.2);}
+  }
+  // Wenn jemand im Video vorspult, die passende Szene markieren
+  if(N>1){let k=0;for(let i=0;i<N;i++)if(v.currentTime>=startOf(i)-0.1)k=i;if(k!==cur&&Math.abs(v.currentTime-startOf(cur))>1&&!(endAt!=null&&v.currentTime>=endAt-0.3&&k===cur+1)){cur=k;endAt=endOf(cur);show();}}
+});
+$('um').onclick=()=>{v.muted=false;$('um').style.display='none';v.play().catch(()=>{});};
+v.addEventListener('volumechange',()=>{if(!v.muted)$('um').style.display='none';});
+if($('pv'))$('pv').onclick=()=>go(cur-1);
+if($('nx'))$('nx').onclick=()=>go(cur+1);
+if($('rp'))$('rp').onclick=()=>go(cur);
+if($('fs'))$('fs').onclick=()=>{const st=v.parentElement;if(st.requestFullscreen)st.requestFullscreen().catch(()=>v.webkitEnterFullscreen&&v.webkitEnterFullscreen());else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();};
+if($('sl'))$('sl').onchange=e=>{v.playbackRate=e.target.checked?0.5:1;};
+if($('ls'))$('ls').onclick=e=>{const li=e.target.closest('li');if(li)go(+li.dataset.i);};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
+go(cur);
+})();
+</script>
+</body>
+</html>
