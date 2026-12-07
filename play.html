@@ -68,14 +68,24 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 const BASE='https://videos.standards-wechsel.com/';
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S,K,pi=0,cur=0,b64;
-try{
-  const q=new URLSearchParams(location.hash.slice(1));b64=q.get('d');
-  const D=JSON.parse(decodeURIComponent(escape(atob(b64.replace(/-/g,'+').replace(/_/g,'/')))));
+let S,K,pi=0,cur=0,b64=null,LST=null;
+const fail=()=>{app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';};
+const QS=new URLSearchParams(location.search),HS=new URLSearchParams(location.hash.slice(1));
+const prm=k=>HS.has(k)?HS.get(k):QS.get(k);
+function start(D){try{
   S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';
   S=S.filter(x=>x&&/^[\w\-\/\.]+\.mp4$/.test(x.v)&&(x.c||[]).length);if(!S.length)throw 0;
-  pi=Math.max(0,Math.min(S.length-1,+(q.get('p')||D.p||0)));cur=+(q.get('i')||0);
-}catch(e){app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';return;}
+  pi=Math.max(0,Math.min(S.length-1,+(prm('p')||D.p||0)));cur=+(prm('i')||0);
+}catch(e){fail();return;}
+ run();}
+LST=QS.get('l')||HS.get('l');
+if(LST&&/^[\w-]{4,40}$/.test(LST)){
+  window.SW_LIST=start;app.innerHTML='<div class="err">Lädt …</div>';
+  const sc=document.createElement('script');sc.src=BASE+'lists/'+LST+'.js?t='+Math.floor(Date.now()/60000);sc.onerror=fail;document.head.appendChild(sc);
+}else{
+  try{b64=HS.get('d');start(JSON.parse(decodeURIComponent(escape(atob(b64.replace(/-/g,'+').replace(/_/g,'/'))))));}catch(e){fail();}
+}
+function run(){
 const RES=r=>r===1?'g':r===0?'x':'';
 const resTxt=r=>r===1?'Tor':r===0?'nicht drin':'';
 const MULTI=S.length>1;
@@ -114,7 +124,7 @@ function show(){
   if($('pp')){$('pp').disabled=pi===0;$('np').disabled=pi===S.length-1;$('pp').textContent=pi>0?'⏮ '+S[pi-1].n:'⏮ Vorheriger Schütze';$('np').textContent=pi<S.length-1?S[pi+1].n+' ⏭':'Nächster Schütze ⏭';}
   document.querySelectorAll('#ls li').forEach(li=>li.classList.toggle('on',+li.dataset.i===cur));
   const on=document.querySelector('#ls li.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
-  history.replaceState(null,'','#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString());
+  history.replaceState(null,'',b64?'#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString():location.pathname+'?'+new URLSearchParams({l:LST,p:pi,i:cur}).toString());
 }
 function go(p,i){
   lock=Date.now();
@@ -150,6 +160,7 @@ $('ls').onclick=e=>{const li=e.target.closest('li');if(li)go(pi,+li.dataset.i);}
 if($('ch'))$('ch').onclick=e=>{const b=e.target.closest('.chip');if(b)go(+b.dataset.p,0);};
 document.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&pi<S.length-1){e.preventDefault();go(pi+1,0);}else if(e.key==='ArrowUp'&&pi>0){e.preventDefault();go(pi-1,0);}else if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')prev();else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
 go(pi,cur);
+}
 })();
 </script>
 </body>
