@@ -37,7 +37,7 @@ if '--app' in a:
 if '--stats' in a:
     d = a[a.index('--stats') + 1]
     data = json.loads(dec(open(R + '/d.enc', 'rb').read()))
-    for k in ('ana', 'kb', 'sp', 'plan'):
+    for k in ('ana', 'kb', 'sp', 'plan', 'oplu'):
         p = os.path.join(d, k + '.json')
         if os.path.exists(p): data.setdefault('stats', {})[k] = json.load(open(p, encoding='utf-8'))
     import glob as _g
