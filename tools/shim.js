@@ -33,31 +33,36 @@ function whenReady(f){ready?f():waiters.push(f);}
 async function loadInitial(){
  try{const r=await fetch('./'+FILE+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const b=new Uint8Array(await r.arrayBuffer());DATA=Object.assign({app:{},games:{},stats:{},photos:{}},await dec(b));lastRaw=b64e(b);}}
  catch(e){console.warn('Daten',e);}
+ if(isEditor()&&hasPend()){try{const d=await dec(b64d(localStorage.getItem(PEND)));DATA=Object.assign({},DATA,d);dirty=true;setTimeout(push,2000);}catch(e){console.warn('lokal',e);}}
  ready=true;waiters.splice(0).forEach(f=>f());poll();
 }
 async function poll(){
  try{const h={Accept:'application/vnd.github+json'};if(etag)h['If-None-Match']=etag;if(token())h.Authorization='Bearer '+token();
   const r=await fetch(API+'?ref=main',{headers:h,cache:'no-store'});
   if(r.status===200){etag=r.headers.get('ETag');const j=await r.json();sha=j.sha;const raw=(j.content||'').replace(/\s/g,'');
-   if(raw&&raw!==lastRaw&&!pushing){lastRaw=raw;const d=await dec(b64d(raw));const keepPhotos=DATA.photos;DATA=Object.assign({app:{},games:{},stats:{}},d);DATA.photos=keepPhotos||{};fireAll();}}
-  netState(r.status===200||r.status===304?'ok':'warn');
- }catch(e){netState('warn');}
+   if(raw&&raw!==lastRaw&&!pushing&&!dirty&&!hasPend()){lastRaw=raw;const d=await dec(b64d(raw));const keepPhotos=DATA.photos;DATA=Object.assign({app:{},games:{},stats:{}},d);DATA.photos=keepPhotos||{};fireAll();}}
+  netState(r.status===200||r.status===304?(dirty||hasPend()?'pend':'ok'):'warn');if((r.status===200||r.status===304)&&(dirty||hasPend())&&!pushing)schedulePush();
+ }catch(e){netState(dirty||hasPend()?'pend':'warn');}
  setTimeout(poll,document.hidden?POLL*3:POLL);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 
 let pushT=null,pushing=false,dirty=false;
-function schedulePush(){if(!isEditor())return;dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1500);}
-async function push(){if(pushing){schedulePush();return;}pushing=true;dirty=false;netState('saving');
+const PEND='sw_pend';const hasPend=()=>{try{return !!localStorage.getItem(PEND);}catch(_){return false;}};
+async function saveLocal(){try{const b=await enc({app:DATA.app,games:DATA.games,stats:DATA.stats});localStorage.setItem(PEND,b64e(b));}catch(e){console.warn('lokal',e);}}
+function clearLocal(){try{localStorage.removeItem(PEND);}catch(_){}}
+window.addEventListener('online',()=>{if(dirty||hasPend())schedulePush();poll();});
+function schedulePush(){if(!isEditor())return;dirty=true;saveLocal();clearTimeout(pushT);pushT=setTimeout(push,1500);}
+async function push(){if(pushing){schedulePush();return;}let failed=false;pushing=true;dirty=false;netState('saving');
  try{const out={app:DATA.app,games:DATA.games,stats:DATA.stats};const bytes=await enc(out);const content=b64e(bytes);
   for(let tryN=0;tryN<3;tryN++){
    if(!sha){const g=await fetch(API+'?ref=main',{headers:{Authorization:'Bearer '+token()},cache:'no-store'});if(g.ok)sha=(await g.json()).sha;}
    const r=await fetch(API,{method:'PUT',headers:{Authorization:'Bearer '+token(),Accept:'application/vnd.github+json'},body:JSON.stringify({message:'Daten aktualisiert',content,sha:sha||undefined,branch:'main'})});
-   if(r.ok){const j=await r.json();sha=j.content&&j.content.sha;lastRaw=content;etag=null;netState('ok');break;}
+   if(r.ok){const j=await r.json();sha=j.content&&j.content.sha;lastRaw=content;etag=null;if(!dirty)clearLocal();netState('ok');break;}
    if(r.status===401||r.status===403){netState('auth');break;}
    sha=null;}
- }catch(e){netState('warn');}
- pushing=false;if(dirty)schedulePush();}
+ }catch(e){failed=true;dirty=true;netState('pend');}
+ pushing=false;if(dirty){if(!failed)schedulePush();else setTimeout(()=>{if(dirty&&!pushing)schedulePush();},15000);}}
 
 function ref(p){return {
  onSnapshot(cb,err){const l={p,cb,last:undefined};docL.push(l);whenReady(()=>fireDoc(l));return ()=>{const i=docL.indexOf(l);if(i>=0)docL.splice(i,1);};},
@@ -72,8 +77,8 @@ loadInitial();
 
 /* Status-Badge + Bearbeiten freischalten */
 let badge;function netState(s){if(!badge)return;const ed=isEditor();
- badge.querySelector('.st').textContent=ed?(s==='saving'?'● Speichert …':s==='auth'?'⚠ Schlüssel ungültig':s==='warn'?'● Offline':'● Live · Bearbeiten'):(s==='warn'?'● Offline':'● Live · Nur Ansicht');
- badge.className='swbadge '+(s==='auth'||s==='warn'?'bad':ed?'ed':'');}
+ badge.querySelector('.st').textContent=ed?(s==='pend'?'● Offline · wird gesendet, sobald Netz da ist':s==='saving'?'● Speichert …':s==='auth'?'⚠ Schlüssel ungültig':s==='warn'?'● Offline':'● Live · Bearbeiten'):(s==='warn'?'● Offline':'● Live · Nur Ansicht');
+ badge.className='swbadge '+(s==='auth'||s==='warn'||s==='pend'?'bad':ed?'ed':'');}
 function mkBadge(){badge=document.createElement('div');badge.className='swbadge';badge.innerHTML='<span class="st">● Lädt …</span><button class="sbtn" title="Einstellungen">⚙</button>';document.body.appendChild(badge);
  badge.querySelector('.sbtn').onclick=openSettings;netState('ok');}
 function openSettings(){const ed=isEditor();const w=document.createElement('div');w.className='swdlg';
