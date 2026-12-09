@@ -76,7 +76,7 @@ window.claude={use:async n=>n==='db'?db:n==='downloads'?downloads:null};
 loadInitial();
 
 /* Status-Badge + Bearbeiten freischalten */
-let badge;function netState(s){if(!badge)return;const ed=isEditor();
+let badge;function netState(s){try{document.body.classList.toggle('sw-off',s==='warn'||s==='pend');}catch(_){}if(!badge)return;const ed=isEditor();
  badge.querySelector('.st').textContent=ed?(s==='pend'?'● Offline · wird gesendet, sobald Netz da ist':s==='saving'?'● Speichert …':s==='auth'?'⚠ Schlüssel ungültig':s==='warn'?'● Offline':'● Live · Bearbeiten'):(s==='warn'?'● Offline':'● Live · Nur Ansicht');
  badge.className='swbadge '+(s==='auth'||s==='warn'||s==='pend'?'bad':ed?'ed':'');}
 function mkBadge(){badge=document.createElement('div');badge.className='swbadge';badge.innerHTML='<span class="st">● Lädt …</span><button class="sbtn" title="Einstellungen">⚙</button>';document.body.appendChild(badge);
