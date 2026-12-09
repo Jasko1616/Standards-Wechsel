@@ -1,7 +1,7 @@
 /* Offline-Speicher für Standards & Wechsel.
    App und Daten: zuerst Netz, ohne Netz der zuletzt geladene Stand.
    Bilder, Icons, Schriften: aus dem Speicher, im Hintergrund aktualisiert. */
-const C = 'sw-offline-v1';
+const C = 'sw-offline-v2';
 const CORE = ['./', 'index.html', 'app.enc', 'd.enc', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-32.png'];
 
 self.addEventListener('install', e => {
