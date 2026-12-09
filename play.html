@@ -76,12 +76,12 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 const BASE='https://videos.standards-wechsel.com/';
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let TOP=null,U='Schütze',UG='r',S,K,pi=0,cur=0,b64=null,LST=null;
+let held=false,FLOW=false,TOP=null,U='Schütze',UG='r',S,K,pi=0,cur=0,b64=null,LST=null;
 const fail=()=>{app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';};
 const QS=new URLSearchParams(location.search),HS=new URLSearchParams(location.hash.slice(1));
 const prm=k=>HS.has(k)?HS.get(k):QS.get(k);
 function start(D){try{
-  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';TOP=D.top||null;U=D.u||'Schütze';UG=D.u?'':'r';
+  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';TOP=D.top||null;FLOW=!!D.u;U=D.u||'Schütze';UG=D.u?'':'r';
   S=S.filter(x=>x&&/^[\w\-\/\.]+\.mp4$/.test(x.v)&&(x.c||[]).length);if(!S.length)throw 0;
   pi=Math.max(0,Math.min(S.length-1,+(prm('p')||D.p||0)));cur=+(prm('i')||0);
 }catch(e){fail();return;}
@@ -109,7 +109,7 @@ app.innerHTML=
 const v=document.getElementById('v'),$=id=>document.getElementById(id);
 let C=[],N=0,endAt=null,lock=0,loaded='';
 function startOf(i){return +C[i][0]||0;}
-function endOf(i){return i+1<N?startOf(i+1):(S[pi].e!=null?+S[pi].e:null);}
+function endOf(i){const E=S[pi].e!=null?+S[pi].e:null;if(FLOW)return E;return i+1<N?startOf(i+1):E;}
 function drawPlayer(){
   const P=S[pi];C=P.c;N=C.length;
   $('nm').textContent=P.n;document.title=P.n+' · Video';
@@ -139,7 +139,7 @@ function show(){
   history.replaceState(null,'',b64?'#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString():location.pathname+'?'+new URLSearchParams({l:LST,p:pi,i:cur}).toString());
 }
 function go(p,i){
-  lock=Date.now();
+  lock=Date.now();held=false;
   if(p!==pi||!C.length){pi=p;drawPlayer();}
   cur=Math.max(0,Math.min(N-1,i));endAt=endOf(cur);
   const src=BASE+S[pi].v;
@@ -153,8 +153,8 @@ function prev(){if(cur>0)go(pi,cur-1);else if(pi>0)go(pi-1,S[pi-1].c.length-1);}
 v.addEventListener('timeupdate',()=>{
   if(v.seeking||Date.now()-lock<1200)return;
   if(endAt!=null&&v.currentTime>=endAt-0.15){
-    if($('ap').checked)next();
-    else{v.pause();v.currentTime=Math.max(startOf(cur),endAt-0.2);}
+    if($('ap').checked||held){held=false;if(FLOW&&pi<S.length-1)go(pi+1,0);else next();}
+    else{held=true;v.pause();v.currentTime=Math.max(startOf(cur),endAt-0.2);}
     return;
   }
   let k=0;for(let i=0;i<N;i++)if(v.currentTime>=startOf(i)-0.1)k=i;
