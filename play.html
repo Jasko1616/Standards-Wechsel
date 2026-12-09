@@ -68,12 +68,12 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 const BASE='https://videos.standards-wechsel.com/';
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S,K,pi=0,cur=0,b64=null,LST=null;
+let U='Schütze',UG='r',S,K,pi=0,cur=0,b64=null,LST=null;
 const fail=()=>{app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';};
 const QS=new URLSearchParams(location.search),HS=new URLSearchParams(location.hash.slice(1));
 const prm=k=>HS.has(k)?HS.get(k):QS.get(k);
 function start(D){try{
-  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';
+  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';U=D.u||'Schütze';UG=D.u?'':'r';
   S=S.filter(x=>x&&/^[\w\-\/\.]+\.mp4$/.test(x.v)&&(x.c||[]).length);if(!S.length)throw 0;
   pi=Math.max(0,Math.min(S.length-1,+(prm('p')||D.p||0)));cur=+(prm('i')||0);
 }catch(e){fail();return;}
@@ -96,12 +96,12 @@ app.innerHTML=
   '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video>'+
   '<div class="badge" id="bd"></div><button class="unmute" id="um">🔊 Ton an</button></div>'+
   '<div class="ctrl"><button class="btn" id="pv">◀ Vorherige</button><div class="mid"><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn" id="fs" title="Vollbild">⛶</button></div><button class="btn pri" id="nx">Nächste ▶</button></div>'+
-  (MULTI?'<div class="prow"><button class="btn" id="pp">⏮ Vorheriger Schütze</button><button class="btn" id="np">Nächster Schütze ⏭</button></div>':'')+'<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>'+
+  (MULTI?'<div class="prow"><button class="btn" id="pp">⏮</button><button class="btn" id="np">⏭</button></div>':'')+'<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>'+
  '</div><aside class="list"><h2><span id="lh"></span><span class="sum" id="sm"></span></h2><ol id="ls"></ol></aside></div>';
 const v=document.getElementById('v'),$=id=>document.getElementById(id);
 let C=[],N=0,endAt=null,lock=0,loaded='';
 function startOf(i){return +C[i][0]||0;}
-function endOf(i){return i+1<N?startOf(i+1):null;}
+function endOf(i){return i+1<N?startOf(i+1):(S[pi].e!=null?+S[pi].e:null);}
 function drawPlayer(){
   const P=S[pi];C=P.c;N=C.length;
   $('nm').textContent=P.n;document.title=P.n+' · Video';
@@ -120,8 +120,8 @@ function show(){
   const lastHere=cur===N-1,hasNextP=pi<S.length-1;
   $('nx').disabled=lastHere&&!hasNextP;
   $('nx').className='btn '+(lastHere&&hasNextP?'nxp':'pri');
-  $('nx').textContent=lastHere&&hasNextP?'Nächster Schütze: '+S[pi+1].n+' ▶':'Nächste ▶';
-  if($('pp')){$('pp').disabled=pi===0;$('np').disabled=pi===S.length-1;$('pp').textContent=pi>0?'⏮ '+S[pi-1].n:'⏮ Vorheriger Schütze';$('np').textContent=pi<S.length-1?S[pi+1].n+' ⏭':'Nächster Schütze ⏭';}
+  $('nx').textContent=lastHere&&hasNextP?'Nächste'+UG+' '+U+': '+S[pi+1].n+' ▶':'Nächste ▶';
+  if($('pp')){$('pp').disabled=pi===0;$('np').disabled=pi===S.length-1;$('pp').textContent=pi>0?'⏮ '+S[pi-1].n:'⏮ Vorherige'+UG+' '+U;$('np').textContent=pi<S.length-1?S[pi+1].n+' ⏭':'Nächste'+UG+' '+U+' ⏭';}
   document.querySelectorAll('#ls li').forEach(li=>li.classList.toggle('on',+li.dataset.i===cur));
   const on=document.querySelector('#ls li.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
   history.replaceState(null,'',b64?'#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString():location.pathname+'?'+new URLSearchParams({l:LST,p:pi,i:cur}).toString());
