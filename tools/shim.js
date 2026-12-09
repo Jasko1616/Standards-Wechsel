@@ -82,13 +82,41 @@ let badge;function netState(s){if(!badge)return;const ed=isEditor();
 function mkBadge(){badge=document.createElement('div');badge.className='swbadge';badge.innerHTML='<span class="st">● Lädt …</span><button class="sbtn" title="Einstellungen">⚙</button>';document.body.appendChild(badge);
  badge.querySelector('.sbtn').onclick=openSettings;netState('ok');}
 function openSettings(){const ed=isEditor();const w=document.createElement('div');w.className='swdlg';
- w.innerHTML='<div class="swbox"><h3>Web-Version</h3>'+(ed?'<p>Dieses Gerät darf <b>bearbeiten</b>. Änderungen sehen alle anderen nach ca. 30 Sekunden.</p><button class="btn" data-x="off">Bearbeiten auf diesem Gerät beenden</button>':'<p>Nur Ansicht. Änderungen hier werden nicht gespeichert.</p><p class="hint">Nur Jasmin: GitHub-Schlüssel eintragen, um auf diesem Gerät zu bearbeiten.</p><input type="password" placeholder="GitHub-Schlüssel (github_pat_…)" class="swtok"><button class="btn primary" data-x="on">Bearbeiten freischalten</button>')+'<hr><button class="btn" data-x="lock">Abmelden (Passwort neu eingeben)</button> <button class="btn ghost" data-x="close">Schließen</button></div>';
+ w.innerHTML='<div class="swbox"><h3>Web-Version</h3>'+(ed?'<p>Dieses Gerät darf <b>bearbeiten</b>. Änderungen sehen alle anderen nach ca. 30 Sekunden.</p><button class="btn" data-x="off">Bearbeiten auf diesem Gerät beenden</button>':'<p>Nur Ansicht. Änderungen hier werden nicht gespeichert.</p><p class="hint">Nur Jasmin: GitHub-Schlüssel eintragen, um auf diesem Gerät zu bearbeiten.</p><input type="password" placeholder="GitHub-Schlüssel (github_pat_…)" class="swtok"><button class="btn primary" data-x="on">Bearbeiten freischalten</button>')+(ed?'<hr><button class="btn" data-x="backups">🕘 Sicherungen – älteren Stand wiederherstellen</button>':'')+'<hr><button class="btn" data-x="lock">Abmelden (Passwort neu eingeben)</button> <button class="btn ghost" data-x="close">Schließen</button></div>';
  document.body.appendChild(w);
  w.onclick=e=>{const x=e.target.dataset&&e.target.dataset.x;if(!x){if(e.target===w)w.remove();return;}
   if(x==='close')w.remove();
+  if(x==='backups'){w.remove();openBackups();}
   if(x==='on'){const t=w.querySelector('.swtok').value.trim();if(!t)return;localStorage.setItem('sw_token',t);location.reload();}
   if(x==='off'){localStorage.removeItem('sw_token');location.reload();}
   if(x==='lock'){localStorage.removeItem('swk');sessionStorage.removeItem('swk');location.reload();}};}
+/* Sicherungen: jede Speicherung ist eine Version von d.enc im Repo */
+const RAW='https://raw.githubusercontent.com/'+REPO+'/';
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+function fmtTs(d){return WD[d.getDay()]+' '+String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'. · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+async function loadVersion(sha){const r=await fetch(RAW+sha+'/'+FILE,{cache:'force-cache'});if(!r.ok)throw new Error('v '+r.status);return await dec(new Uint8Array(await r.arrayBuffer()));}
+function summarize(d){try{const m=JSON.parse(d.app&&d.app.main&&d.app.main.j||'null')||{};const sl=(m.slides||[]).length;const g=m.game||{};
+ let opp=m.opponentId||'';try{const T=(window.__SW_TEAM||(()=>null))(opp);if(T)opp=T;}catch(_){}
+ return (g.name?g.name+' · ':'')+(opp?'Gegner: '+opp+' · ':'')+sl+' Folien';}catch(e){return '';}}
+async function openBackups(){const w=document.createElement('div');w.className='swdlg';
+ w.innerHTML='<div class="swbox" style="max-width:520px"><h3>Sicherungen</h3><p>Jede Änderung wird automatisch gespeichert. Hier kannst du einen älteren Stand ansehen und wiederherstellen. Nichts geht verloren – auch das Wiederherstellen selbst lässt sich wieder rückgängig machen.</p><div class="swbl" style="max-height:52vh;overflow:auto;margin:8px 0">Lade …</div><button class="btn ghost" data-x="close">Schließen</button></div>';
+ document.body.appendChild(w);const L=w.querySelector('.swbl');let list=[];
+ try{for(let p=1;p<=3;p++){const r=await fetch(API.replace('/contents/'+FILE,'/commits')+'?path='+FILE+'&per_page=100&page='+p,{headers:{Authorization:'Bearer '+token(),Accept:'application/vnd.github+json'},cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();list=list.concat(j);if(j.length<100)break;}}
+ catch(e){L.textContent='Sicherungen konnten nicht geladen werden (keine Verbindung?).';return;}
+ const now=new Date(),today=now.toDateString(),yest=new Date(now-864e5).toDateString();const seen={},rows=[];
+ for(const c of list){const d=new Date(c.commit.committer.date);const day=d.toDateString();const recent=day===today||day===yest;
+  if(recent){if((seen[day]=(seen[day]||0)+1)>12)continue;}else{if(seen[day])continue;seen[day]=1;}
+  rows.push({sha:c.sha,d,recent});}
+ L.innerHTML=rows.map((r,i)=>'<div class="swbr" data-sha="'+r.sha+'" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #26313c"><div style="flex:1"><b style="font-size:14px">'+(i===0?'Aktueller Stand':fmtTs(r.d))+'</b>'+(!r.recent&&i?'<small style="color:#8d9aa7"> (letzter Stand des Tages)</small>':'')+'<div class="swbs" style="color:#8d9aa7;font-size:12px"></div></div>'+(i===0?'':'<button class="btn" data-x="prev" style="padding:6px 10px">Ansehen</button>')+'</div>').join('')||'Keine Sicherungen gefunden.';
+ w.onclick=async e=>{const x=e.target.dataset&&e.target.dataset.x;if(e.target===w||x==='close'){w.remove();return;}
+  const row=e.target.closest('.swbr');if(!row)return;const sha=row.dataset.sha;const info=row.querySelector('.swbs');
+  if(x==='prev'){info.textContent='Lade …';try{const d=await loadVersion(sha);row._d=d;info.textContent=summarize(d)||'Stand geladen';e.target.textContent='Wiederherstellen';e.target.dataset.x='restore';e.target.classList.add('primary');}catch(_){info.textContent='Konnte nicht geladen werden.';}return;}
+  if(x==='restore'){const d=row._d;if(!d)return;if(!confirmInline(row))return;
+   const now=Date.now();const app=JSON.parse(JSON.stringify(d.app||{}));if(app.main){try{const m=JSON.parse(app.main.j);m.savedAt=now;app.main.j=JSON.stringify(m);}catch(_){}app.main.savedAt=now;app.main.by='restore';}
+   DATA.app=app;DATA.games=d.games||{};lastRaw='';fireAll();schedulePush();w.remove();
+   setTimeout(()=>{try{location.reload();}catch(_){}},2500);}};
+}
+function confirmInline(row){if(row.dataset.ok)return true;row.dataset.ok='1';const b=row.querySelector('[data-x="restore"]');if(b){b.textContent='Sicher? Nochmal tippen';b.style.background='#c62828';b.style.color='#fff';}return false;}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mkBadge);else setTimeout(mkBadge,0);
 
 /* YouTube direkt in der Seite abspielen */
