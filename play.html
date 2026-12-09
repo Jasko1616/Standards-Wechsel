@@ -58,6 +58,14 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .chip.on{background:var(--blue);border-color:var(--blue)}.chip.on small{color:#dbe7ff}
 .prow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.prow .btn{min-height:44px;font-size:14px;background:var(--panel);}
 .btn.nxp{background:var(--yellow);border-color:var(--yellow);color:#111}
+.info{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.info h3{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--yellow);margin:12px 0 6px}.info h3:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.tiles div{background:var(--panel2);border-radius:10px;padding:8px 10px}.tiles b{display:block;font-size:22px}.tiles span{font-size:12px;color:var(--muted);line-height:1.25;display:block}
+.info ul{list-style:none}.info li{display:flex;gap:8px;align-items:flex-start;margin-bottom:7px;font-size:14.5px;line-height:1.45}
+.tg{flex:none;font-size:10.5px;font-weight:800;text-transform:uppercase;padding:2px 7px;border-radius:5px;margin-top:2px}.tg.s{background:#1f7a3a;color:#fff}.tg.b{background:var(--yellow);color:#111}.tg.v{background:#3a4652;color:#dfe5ea}
+.br li:before{content:'';flex:none;width:8px;height:8px;background:var(--yellow);border-radius:2px;margin-top:7px}
+.top{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}.top summary{cursor:pointer;padding:11px 14px;font-weight:800;font-size:14px}.top ol{padding:0 16px 12px 34px;font-size:14px;line-height:1.5}
+.leg{color:var(--muted);font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .err{padding:40px 20px;text-align:center;color:var(--muted)}
 </style>
 </head>
@@ -68,12 +76,12 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 const BASE='https://videos.standards-wechsel.com/';
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let U='Schütze',UG='r',S,K,pi=0,cur=0,b64=null,LST=null;
+let TOP=null,U='Schütze',UG='r',S,K,pi=0,cur=0,b64=null,LST=null;
 const fail=()=>{app.innerHTML='<div class="err">Dieses Video konnte nicht geöffnet werden.</div>';};
 const QS=new URLSearchParams(location.search),HS=new URLSearchParams(location.hash.slice(1));
 const prm=k=>HS.has(k)?HS.get(k):QS.get(k);
 function start(D){try{
-  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';U=D.u||'Schütze';UG=D.u?'':'r';
+  S=D.s?D.s:[{n:D.n,v:D.v,c:D.c}];K=D.k||'';TOP=D.top||null;U=D.u||'Schütze';UG=D.u?'':'r';
   S=S.filter(x=>x&&/^[\w\-\/\.]+\.mp4$/.test(x.v)&&(x.c||[]).length);if(!S.length)throw 0;
   pi=Math.max(0,Math.min(S.length-1,+(prm('p')||D.p||0)));cur=+(prm('i')||0);
 }catch(e){fail();return;}
@@ -91,13 +99,13 @@ const resTxt=r=>r===1?'Tor':r===0?'nicht drin':'';
 const MULTI=S.length>1;
 app.innerHTML=
  '<header><div class="logo"></div><div class="ttl"><h1 id="nm"></h1><p>'+esc(K)+'</p></div></header>'+
- (MULTI?'<div class="chips" id="ch">'+S.map((x,k)=>'<button class="chip" data-p="'+k+'">'+esc(x.n)+'<small>'+x.c.length+'</small></button>').join('')+'</div>':'')+
+ (TOP&&TOP.length?'<details class="top" open><summary>Die wichtigsten Punkte</summary><ol>'+TOP.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>':'')+(MULTI?'<div class="chips" id="ch">'+S.map((x,k)=>'<button class="chip" data-p="'+k+'">'+esc(x.n)+'<small>'+x.c.length+'</small></button>').join('')+'</div>':'')+
  '<div class="grid"><div>'+
   '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video>'+
   '<div class="badge" id="bd"></div><button class="unmute" id="um">🔊 Ton an</button></div>'+
   '<div class="ctrl"><button class="btn" id="pv">◀ Vorherige</button><div class="mid"><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn" id="fs" title="Vollbild">⛶</button></div><button class="btn pri" id="nx">Nächste ▶</button></div>'+
   (MULTI?'<div class="prow"><button class="btn" id="pp">⏮</button><button class="btn" id="np">⏭</button></div>':'')+'<div class="cnt" id="ct"></div><div class="opts"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label></div>'+
- '</div><aside class="list"><h2><span id="lh"></span><span class="sum" id="sm"></span></h2><ol id="ls"></ol></aside></div>';
+ '<div id="inf"></div></div><aside class="list"><h2><span id="lh"></span><span class="sum" id="sm"></span></h2><ol id="ls"></ol></aside></div>';
 const v=document.getElementById('v'),$=id=>document.getElementById(id);
 let C=[],N=0,endAt=null,lock=0,loaded='';
 function startOf(i){return +C[i][0]||0;}
@@ -109,7 +117,11 @@ function drawPlayer(){
   $('lh').textContent=N+(N===1?' Szene':' Szenen');
   $('sm').innerHTML=(g||m)?'<span class="g">'+g+' Tor</span><span class="x">'+m+' nicht drin</span>':'';
   $('ls').innerHTML=C.map((c,i)=>'<li data-i="'+i+'"><span class="num '+RES(c[1])+'">'+(i+1)+'</span><span class="tx"><b>'+esc(c[2])+'</b>'+(resTxt(c[1])||c[3]?'<small>'+esc([resTxt(c[1]),c[3]].filter(Boolean).join(' · '))+'</small>':'')+'</span><span class="pl">▶</span></li>').join('');
-  document.querySelectorAll('#ch .chip').forEach(b=>b.classList.toggle('on',+b.dataset.p===pi));
+  const TG={s:'sicher',b:'beobachtet',v:'vermutlich'};const inf=$('inf');if(inf){if(P.t||P.m||P.b){inf.innerHTML='<div class="info">'+(P.t&&P.t.length?'<div class="tiles">'+P.t.map(x=>'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>':'')+
+ (P.m&&P.m.length?'<h3 style="margin-top:14px">Muster</h3><ul>'+P.m.map(x=>'<li><span class="tg '+esc(x[0])+'">'+(TG[x[0]]||'')+'</span><span>'+esc(x[1])+'</span></li>').join('')+'</ul>':'')+
+ (P.b&&P.b.length?'<h3>Briefing für unsere Spieler</h3><ul class="br">'+P.b.map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul>':'')+
+ (P.m&&P.m.length?'<div class="leg"><span class="tg s">sicher</span>Zahlen aus den Daten <span class="tg b">beobachtet</span>im Video klar zu sehen <span class="tg v">vermutlich</span>Eindruck, bitte selbst prüfen</div>':'')+'</div>';}else inf.innerHTML='';}
+ document.querySelectorAll('#ch .chip').forEach(b=>b.classList.toggle('on',+b.dataset.p===pi));
   const on=document.querySelector('#ch .chip.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
 }
 function show(){
