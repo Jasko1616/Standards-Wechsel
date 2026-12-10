@@ -68,6 +68,40 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .top{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}.top summary{cursor:pointer;padding:11px 14px;font-weight:800;font-size:14px}.top ol{padding:0 16px 12px 34px;font-size:14px;line-height:1.5}
 .leg{color:var(--muted);font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .err{padding:40px 20px;text-align:center;color:var(--muted)}
+/* Analyse-Modus: erst gucken, dann lesen */
+.ana .wrap{max-width:860px}
+.ana .stage{border-radius:12px}
+.cap{margin-top:8px;min-height:40px}
+.cap b{display:block;font-size:15.5px;font-weight:800}
+.cap span{color:var(--muted);font-size:13.5px}
+.cap.goal b{color:#ff6b6b}
+.ana .chips{margin-top:12px;padding-bottom:4px}
+.ana .chip.on{background:var(--yellow);border-color:var(--yellow);color:#111}.ana .chip.on small{color:#333}
+.look{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--yellow);border-radius:12px;padding:12px 14px}
+.look h3{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--yellow);margin-bottom:6px}
+.look ul{list-style:none}.look li{display:flex;gap:9px;font-size:16px;line-height:1.4;font-weight:600;margin-bottom:6px}.look li:last-child{margin-bottom:0}
+.look li:before{content:'';flex:none;width:8px;height:8px;background:var(--yellow);border-radius:2px;margin-top:8px}
+.strip{display:flex;align-items:flex-start;gap:8px;margin-top:12px}
+.strip ol{list-style:none;display:flex;flex-wrap:wrap;gap:7px;flex:1;padding:2px}.strip ol::-webkit-scrollbar{display:none}
+.strip li{flex:none;min-width:40px;height:40px;padding:0 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:15px;cursor:pointer}
+.strip li.i{font-size:13px;color:var(--muted)}
+.strip li.goal{border-color:#c62828;color:#ff6b6b}
+.strip li.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.strip li.goal.on{background:#c62828;border-color:#c62828}
+.strip .btn{min-height:40px;padding:0 12px;flex:none}
+.more{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.more summary{cursor:pointer;padding:12px 14px;font-weight:700;color:var(--muted);font-size:14px}
+.more[open] summary{color:var(--text)}
+.more .info{margin:0;border:0;border-top:1px solid var(--line);border-radius:0}
+.start{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--yellow);border-radius:12px;display:flex;flex-direction:column;padding:16px 18px;margin-bottom:12px}
+.ana:not(.intro) .start{display:none}
+.ana.intro .stage,.ana.intro .cap,.ana.intro .chips,.ana.intro #inf,.ana.intro .strip,.ana.intro .more,.ana.intro .kp{display:none}
+.start h2{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--yellow);margin-bottom:8px}
+.start ol{padding-left:20px;font-size:15px;line-height:1.45;margin-bottom:14px}.start li{margin-bottom:5px}
+.start .btn{background:var(--yellow);border-color:var(--yellow);color:#111;align-self:flex-start;padding:12px 22px}
+
+.kp{margin-left:auto;flex:none;font-size:13px;padding:8px 12px;min-height:0;border-radius:999px}
+
 </style>
 </head>
 <body>
@@ -98,7 +132,19 @@ function run(){
 const RES=r=>r===1?'g':r===0?'x':'';
 const resTxt=r=>r===1?'Tor':r===0?'nicht drin':'';
 const MULTI=S.length>1;
-app.innerHTML=
+const ANA=!!(TOP&&TOP.length)||S.some(x=>x.b&&x.b.length);
+if(ANA){document.body.classList.add('ana');app.innerHTML=
+ '<header><div class="logo"></div><div class="ttl"><h1 id="nm"></h1><p>'+esc(K)+'</p></div>'+(TOP&&TOP.length?'<button class="btn kp" id="kp">★ Kernpunkte</button>':'')+'</header>'+
+ (TOP&&TOP.length?'<div class="start" id="st"><h2>Die wichtigsten Punkte</h2><ol>'+TOP.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><button class="btn" id="go">▶ Los geht\'s</button></div>':'')+
+ '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video><div class="badge" id="bd" style="display:none"></div><button class="unmute" id="um">🔊 Ton an</button>'+
+  '</div>'+
+ '<div class="cap" id="cap"></div>'+
+ (MULTI?'<div class="chips" id="ch">'+S.map((x,k)=>'<button class="chip" data-p="'+k+'">'+esc(x.n)+'</button>').join('')+'</div>':'')+
+ '<div id="inf"></div>'+
+ '<div class="strip"><button class="btn" id="pv">◀</button><ol id="ls"></ol><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn pri" id="nx">▶</button></div>'+
+ '<details class="more" id="more"><summary>Mehr Infos (Zahlen, Muster, Einstellungen)</summary><div id="inf2"></div><div class="opts" style="padding:0 0 12px"><label><input type="checkbox" id="ap"> automatisch weiter</label><label><input type="checkbox" id="sl"> Zeitlupe</label><button class="btn" id="fs" style="min-height:0;padding:4px 10px;font-size:13px">⛶ Vollbild</button></div></details>'+
+ '<span id="lh" hidden></span><span id="sm" hidden></span><span id="ct" hidden></span>';
+}else app.innerHTML=
  '<header><div class="logo"></div><div class="ttl"><h1 id="nm"></h1><p>'+esc(K)+'</p></div></header>'+
  (TOP&&TOP.length?'<details class="top" open><summary>Die wichtigsten Punkte</summary><ol>'+TOP.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>':'')+(MULTI?'<div class="chips" id="ch">'+S.map((x,k)=>'<button class="chip" data-p="'+k+'">'+esc(x.n)+'<small>'+x.c.length+'</small></button>').join('')+'</div>':'')+
  '<div class="grid"><div>'+
@@ -117,6 +163,12 @@ function drawPlayer(){
   const g=C.filter(c=>c[1]===1).length,m=C.filter(c=>c[1]===0).length;
   $('lh').textContent=N+(N===1?' Szene':' Szenen');
   $('sm').innerHTML=(g||m)?'<span class="g">'+g+' Tor</span><span class="x">'+m+' nicht drin</span>':'';
+  const GL=c=>/gegentor/i.test(String(c[2])+' '+String(c[3]||''));
+  if(ANA){$('ls').innerHTML=C.map((c,i)=>{const ov=i===0&&/^Überblick/.test(c[2]);return '<li data-i="'+i+'" class="'+(ov?'i':'')+(GL(c)?' goal':'')+'" title="'+esc(c[2])+'">'+(ov?'Info':(/^Überblick/.test(C[0][2])?i:i+1))+'</li>';}).join('');
+   const TG={t:'Trainerteam',s:'sicher',b:'beobachtet',v:'vermutlich'};
+   $('inf').innerHTML=P.b&&P.b.length?'<div class="look"><h3>Darauf achten</h3><ul>'+P.b.slice(0,3).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul></div>':'';
+   $('inf2').innerHTML=(P.t||P.m||P.b)?'<div class="info">'+(P.t&&P.t.length?'<div class="tiles">'+P.t.map(x=>'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>':'')+(P.m&&P.m.length?'<h3 style="margin-top:14px">Muster</h3><ul>'+P.m.map(x=>'<li><span class="tg '+esc(x[0])+'">'+(TG[x[0]]||'')+'</span><span>'+esc(x[1])+'</span></li>').join('')+'</ul>':'')+(P.b&&P.b.length>3?'<h3>Weitere Hinweise</h3><ul class="br">'+P.b.slice(3).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul>':'')+(P.m&&P.m.length?'<div class="leg"><span class="tg t">Trainerteam</span>aus eurer Videoanalyse <span class="tg s">sicher</span>Zahlen <span class="tg b">beobachtet</span>im Video klar <span class="tg v">vermutlich</span>Eindruck</div>':'')+'</div>':'';
+   document.querySelectorAll('#ch .chip').forEach(b=>b.classList.toggle('on',+b.dataset.p===pi));const on0=document.querySelector('#ch .chip.on');if(on0)on0.scrollIntoView({block:'nearest',inline:'center'});return;}
   $('ls').innerHTML=C.map((c,i)=>'<li data-i="'+i+'"><span class="num '+RES(c[1])+'">'+(i+1)+'</span><span class="tx"><b>'+esc(c[2])+'</b>'+(resTxt(c[1])||c[3]?'<small>'+esc([resTxt(c[1]),c[3]].filter(Boolean).join(' · '))+'</small>':'')+'</span><span class="pl">▶</span></li>').join('');
   const TG={t:'Trainerteam',s:'sicher',b:'beobachtet',v:'vermutlich'};const inf=$('inf');if(inf){if(P.t||P.m||P.b){inf.innerHTML='<div class="info">'+(P.t&&P.t.length?'<div class="tiles">'+P.t.map(x=>'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>':'')+
  (P.m&&P.m.length?'<h3 style="margin-top:14px">Muster</h3><ul>'+P.m.map(x=>'<li><span class="tg '+esc(x[0])+'">'+(TG[x[0]]||'')+'</span><span>'+esc(x[1])+'</span></li>').join('')+'</ul>':'')+
@@ -133,9 +185,10 @@ function show(){
   const lastHere=cur===N-1,hasNextP=pi<S.length-1;
   $('nx').disabled=lastHere&&!hasNextP;
   $('nx').className='btn '+(lastHere&&hasNextP?'nxp':'pri');
-  $('nx').textContent=lastHere&&hasNextP?'Nächste'+UG+' '+U+': '+S[pi+1].n+' ▶':'Nächste ▶';
+  if(ANA)$('nx').textContent=lastHere&&hasNextP?'▶ '+S[pi+1].n:'▶';else $('nx').textContent=lastHere&&hasNextP?'Nächste'+UG+' '+U+': '+S[pi+1].n+' ▶':'Nächste ▶';
   if($('pp')){$('pp').disabled=pi===0;$('np').disabled=pi===S.length-1;$('pp').textContent=pi>0?'⏮ '+S[pi-1].n:'⏮ Vorherige'+UG+' '+U;$('np').textContent=pi<S.length-1?S[pi+1].n+' ⏭':'Nächste'+UG+' '+U+' ⏭';}
   document.querySelectorAll('#ls li').forEach(li=>li.classList.toggle('on',+li.dataset.i===cur));
+  if(ANA){const cp=$('cap');const g=/gegentor/i.test(String(c[2])+' '+String(c[3]||''));cp.className='cap'+(g?' goal':'');cp.innerHTML='<b>'+esc(c[2])+'</b>'+(c[3]&&String(c[2]).indexOf(c[3])<0?'<span>'+esc(c[3])+'</span>':'');const o=document.querySelector('#ls li.on');if(o)o.scrollIntoView({block:'nearest',inline:'center'});}
   const on=document.querySelector('#ls li.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
   history.replaceState(null,'',b64?'#'+new URLSearchParams({d:b64,p:pi,i:cur}).toString():location.pathname+'?'+new URLSearchParams({l:LST,p:pi,i:cur}).toString());
 }
@@ -172,7 +225,7 @@ v.addEventListener('loadeddata',()=>{v.playbackRate=$('sl').checked?0.5:1;});
 $('ls').onclick=e=>{const li=e.target.closest('li');if(li)go(pi,+li.dataset.i);};
 if($('ch'))$('ch').onclick=e=>{const b=e.target.closest('.chip');if(b)go(+b.dataset.p,0);};
 document.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&pi<S.length-1){e.preventDefault();go(pi+1,0);}else if(e.key==='ArrowUp'&&pi>0){e.preventDefault();go(pi-1,0);}else if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')prev();else if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause();}});
-go(pi,cur);
+if(ANA&&$('st')){const B=document.body;B.classList.add('intro');$('nm').textContent='Briefing Standards';const begin=()=>{B.classList.remove('intro');v.muted=false;$('um').style.display='none';go(pi,cur);window.scrollTo(0,0);};$('go').onclick=begin;$('kp').onclick=()=>{v.pause();B.classList.add('intro');window.scrollTo(0,0);};}else go(pi,cur);
 }
 })();
 </script>
