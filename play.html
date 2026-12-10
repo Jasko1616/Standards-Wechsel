@@ -62,7 +62,8 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .info h3{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--yellow);margin:12px 0 6px}.info h3:first-child{margin-top:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.tiles div{background:var(--panel2);border-radius:10px;padding:8px 10px}.tiles b{display:block;font-size:22px}.tiles span{font-size:12px;color:var(--muted);line-height:1.25;display:block}
 .info ul{list-style:none}.info li{display:flex;gap:8px;align-items:flex-start;margin-bottom:7px;font-size:14.5px;line-height:1.45}
-.tg{flex:none;font-size:10.5px;font-weight:800;text-transform:uppercase;padding:2px 7px;border-radius:5px;margin-top:2px}.tg.s{background:#1f7a3a;color:#fff}.tg.b{background:var(--yellow);color:#111}.tg.v{background:#3a4652;color:#dfe5ea}
+.tg{flex:none;font-size:10.5px;font-weight:800;text-transform:uppercase;padding:2px 7px;border-radius:5px;margin-top:2px}.tg.t{background:#2f80ed;color:#fff}
+.tg.s{background:#1f7a3a;color:#fff}.tg.b{background:var(--yellow);color:#111}.tg.v{background:#3a4652;color:#dfe5ea}
 .br li:before{content:'';flex:none;width:8px;height:8px;background:var(--yellow);border-radius:2px;margin-top:7px}
 .top{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}.top summary{cursor:pointer;padding:11px 14px;font-weight:800;font-size:14px}.top ol{padding:0 16px 12px 34px;font-size:14px;line-height:1.5}
 .leg{color:var(--muted);font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -117,10 +118,10 @@ function drawPlayer(){
   $('lh').textContent=N+(N===1?' Szene':' Szenen');
   $('sm').innerHTML=(g||m)?'<span class="g">'+g+' Tor</span><span class="x">'+m+' nicht drin</span>':'';
   $('ls').innerHTML=C.map((c,i)=>'<li data-i="'+i+'"><span class="num '+RES(c[1])+'">'+(i+1)+'</span><span class="tx"><b>'+esc(c[2])+'</b>'+(resTxt(c[1])||c[3]?'<small>'+esc([resTxt(c[1]),c[3]].filter(Boolean).join(' · '))+'</small>':'')+'</span><span class="pl">▶</span></li>').join('');
-  const TG={s:'sicher',b:'beobachtet',v:'vermutlich'};const inf=$('inf');if(inf){if(P.t||P.m||P.b){inf.innerHTML='<div class="info">'+(P.t&&P.t.length?'<div class="tiles">'+P.t.map(x=>'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>':'')+
+  const TG={t:'Trainerteam',s:'sicher',b:'beobachtet',v:'vermutlich'};const inf=$('inf');if(inf){if(P.t||P.m||P.b){inf.innerHTML='<div class="info">'+(P.t&&P.t.length?'<div class="tiles">'+P.t.map(x=>'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>':'')+
  (P.m&&P.m.length?'<h3 style="margin-top:14px">Muster</h3><ul>'+P.m.map(x=>'<li><span class="tg '+esc(x[0])+'">'+(TG[x[0]]||'')+'</span><span>'+esc(x[1])+'</span></li>').join('')+'</ul>':'')+
  (P.b&&P.b.length?'<h3>Briefing für unsere Spieler</h3><ul class="br">'+P.b.map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul>':'')+
- (P.m&&P.m.length?'<div class="leg"><span class="tg s">sicher</span>Zahlen aus den Daten <span class="tg b">beobachtet</span>im Video klar zu sehen <span class="tg v">vermutlich</span>Eindruck, bitte selbst prüfen</div>':'')+'</div>';}else inf.innerHTML='';}
+ (P.m&&P.m.length?'<div class="leg"><span class="tg t">Trainerteam</span>aus eurer Videoanalyse <span class="tg s">sicher</span>Zahlen aus den Daten <span class="tg b">beobachtet</span>im Video klar zu sehen <span class="tg v">vermutlich</span>Eindruck, bitte selbst prüfen</div>':'')+'</div>';}else inf.innerHTML='';}
  document.querySelectorAll('#ch .chip').forEach(b=>b.classList.toggle('on',+b.dataset.p===pi));
   const on=document.querySelector('#ch .chip.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
 }
