@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && !k.startsWith('sw-briefing')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const NETFIRST = /\/(index\.html|app\.enc|d\.enc|version\.json|play\.html)?$/;

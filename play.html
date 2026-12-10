@@ -130,6 +130,8 @@ if(LST&&/^[\w-]{4,40}$/.test(LST)){
 }
 function run(){
 const RES=r=>r===1?'g':r===0?'x':'';
+const LC={};async function localSrc(u){if(LC[u])return LC[u];try{if(!window.caches)return u;const c=await caches.open('sw-briefing-v1');const r=await c.match(u);if(!r)return u;const b=await r.blob();if(!b||b.size<1e5)return u;LC[u]=URL.createObjectURL(b);return LC[u];}catch(e){return u;}}
+function vlog(w,n,ok){try{const ua=navigator.userAgent;const e={t:Date.now(),u:String(loaded||'').replace(BASE,''),w:w,c:v.error&&v.error.code||0,m:(v.error&&v.error.message||'').slice(0,80),n:n,on:navigator.onLine,b:(/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Browser')+' · Video-Seite'};if(ok)e.ok=1;let L=[];try{L=JSON.parse(localStorage.getItem('swVidLog')||'[]');}catch(x){}L.push(e);localStorage.setItem('swVidLog',JSON.stringify(L.slice(-40)));}catch(x){}}
 const resTxt=r=>r===1?'Tor':r===0?'nicht drin':'';
 const MULTI=S.length>1;
 const ANA=!!(TOP&&TOP.length)||S.some(x=>x.b&&x.b.length);
@@ -138,7 +140,7 @@ if(ANA){document.body.classList.add('ana');app.innerHTML=
  (TOP&&TOP.length?'<div class="start" id="st"><h2>Die wichtigsten Punkte</h2><ol>'+TOP.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><button class="btn" id="go">▶ Los geht\'s</button></div>':'')+
  '<div class="stage"><video id="v" playsinline muted autoplay preload="auto" controls></video><div class="badge" id="bd" style="display:none"></div><button class="unmute" id="um">🔊 Ton an</button>'+
   '</div>'+
- '<div class="cap" id="cap"></div>'+
+ '<div class="cap" id="cap"></div><div id="off" style="display:none;color:#5fe39a;font-size:12.5px;font-weight:700;margin-top:-2px">✓ läuft vom Gerät (offline)</div>'+
  (MULTI?'<div class="chips" id="ch">'+S.map((x,k)=>'<button class="chip" data-p="'+k+'">'+esc(x.n)+'</button>').join('')+'</div>':'')+
  '<div id="inf"></div>'+
  '<div class="strip"><button class="btn" id="pv">◀</button><ol id="ls"></ol><button class="btn" id="rp" title="Szene wiederholen">↺</button><button class="btn pri" id="nx">▶</button></div>'+
@@ -198,7 +200,7 @@ function go(p,i){
   cur=Math.max(0,Math.min(N-1,i));endAt=endOf(cur);
   const src=BASE+S[pi].v;
   const seek=()=>{v.currentTime=startOf(cur);v.play().catch(()=>{});};
-  if(loaded!==src){loaded=src;v.src=src;v.addEventListener('loadedmetadata',seek,{once:true});}
+  if(loaded!==src){loaded=src;v.addEventListener('loadedmetadata',seek,{once:true});localSrc(src).then(u=>{if(loaded===src){v.src=u;const o=$('off');if(o)o.style.display=u.indexOf('blob:')===0?'':'none';}});}
   else if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});
   show();
 }
@@ -214,9 +216,9 @@ v.addEventListener('timeupdate',()=>{
   let k=0;for(let i=0;i<N;i++)if(v.currentTime>=startOf(i)-0.1)k=i;
   if(k!==cur&&Math.abs(v.currentTime-startOf(cur))>1){cur=k;endAt=endOf(cur);show();}
 });
-let rt=0;v.addEventListener('error',()=>{if(rt>=4||!loaded)return;rt++;const t=startOf(cur);setTimeout(()=>{const u=loaded+(loaded.indexOf('?')<0?'?':'&')+'_r='+Date.now()%1e6;v.src=u;v.load();v.addEventListener('loadedmetadata',()=>{v.currentTime=t;v.play().catch(()=>{});},{once:true});},rt===1?200:800*rt);});
+let rt=0;v.addEventListener('error',()=>{if(rt>=4||!loaded||String(v.src).indexOf('blob:')===0)return;rt++;vlog(v.readyState?'error':'error',rt);const t=startOf(cur);setTimeout(()=>{const u=loaded+(loaded.indexOf('?')<0?'?':'&')+'_r='+Date.now()%1e6;v.src=u;v.load();v.addEventListener('loadedmetadata',()=>{v.currentTime=t;v.play().catch(()=>{});},{once:true});},rt===1?200:800*rt);});
 v.addEventListener('loadstart',()=>{clearTimeout(v._wd);v._wd=setTimeout(()=>{if(v.readyState===0&&rt<4){v.dispatchEvent(new Event('error'));}},9000);});
-v.addEventListener('loadedmetadata',()=>{rt=0;});
+v.addEventListener('loadedmetadata',()=>{if(rt>0)vlog('retry-ok',rt,1);rt=0;});
 v.addEventListener('ended',()=>{if($('ap').checked&&pi<S.length-1)go(pi+1,0);});
 $('um').onclick=()=>{v.muted=false;$('um').style.display='none';v.play().catch(()=>{});};
 v.addEventListener('volumechange',()=>{if(!v.muted)$('um').style.display='none';});
