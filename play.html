@@ -214,6 +214,9 @@ v.addEventListener('timeupdate',()=>{
   let k=0;for(let i=0;i<N;i++)if(v.currentTime>=startOf(i)-0.1)k=i;
   if(k!==cur&&Math.abs(v.currentTime-startOf(cur))>1){cur=k;endAt=endOf(cur);show();}
 });
+let rt=0;v.addEventListener('error',()=>{if(rt>=4||!loaded)return;rt++;const t=startOf(cur);setTimeout(()=>{const u=loaded+(loaded.indexOf('?')<0?'?':'&')+'_r='+Date.now()%1e6;v.src=u;v.load();v.addEventListener('loadedmetadata',()=>{v.currentTime=t;v.play().catch(()=>{});},{once:true});},rt===1?200:800*rt);});
+v.addEventListener('loadstart',()=>{clearTimeout(v._wd);v._wd=setTimeout(()=>{if(v.readyState===0&&rt<4){v.dispatchEvent(new Event('error'));}},9000);});
+v.addEventListener('loadedmetadata',()=>{rt=0;});
 v.addEventListener('ended',()=>{if($('ap').checked&&pi<S.length-1)go(pi+1,0);});
 $('um').onclick=()=>{v.muted=false;$('um').style.display='none';v.play().catch(()=>{});};
 v.addEventListener('volumechange',()=>{if(!v.muted)$('um').style.display='none';});
